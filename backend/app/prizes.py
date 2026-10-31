@@ -15,7 +15,7 @@ DEFAULT_RULES = {
     if not (typ == "gto" and role == "champion")
 }
 DEFAULT_RULES.update(
-    {"gto_champion_tickets": ("GTO_TICKET", 2), "gto_champion_gift": ("GIFT", 1)}
+    {"gto_champion_tickets": ("GTO_TICKET", 1), "gto_champion_gift": ("GIFT", 1)}
 )
 
 

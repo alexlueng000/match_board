@@ -181,8 +181,8 @@ def test_point_exchange_is_retired_without_changing_points_stock_or_rewards(clie
 
 
 @pytest.mark.parametrize("event_type,choice,points,reward_types", [
-    ("regular", None, [5, 3, 1, 0], [["REGULAR_TICKET"], ["REGULAR_50_OFF"], ["REGULAR_70_OFF"], ["REGULAR_50_OFF"]]),
-    ("gto", "tickets", [10, 6, 2, 0], [["GTO_TICKET", "GTO_TICKET"], ["GTO_TICKET"], ["GTO_50_OFF"], ["GTO_50_OFF"]]),
+    ("regular", None, [5, 3, 1, 0], [["REGULAR_TICKET"], ["REGULAR_50_OFF"], ["REGULAR_60_OFF"], ["REGULAR_50_OFF"]]),
+    ("gto", "tickets", [10, 6, 2, 0], [["GTO_TICKET"], ["GTO_TICKET"], ["GTO_50_OFF"], ["GTO_50_OFF"]]),
     ("gto", "gift", [10, 6, 2, 0], [["GIFT"], ["GTO_TICKET"], ["GTO_50_OFF"], ["GTO_50_OFF"]]),
 ])
 def test_results_directly_award_rank_tickets_without_spending_points(client, event_type, choice, points, reward_types):
@@ -1011,7 +1011,7 @@ def test_configurable_prizes_quantities_and_inventory(client):
 def test_insufficient_stock_rolls_back_everything_and_stale_settings(client):
     a, b, c = players(client)
     config = prize_settings(client)
-    next(p for p in config["prizes"] if p["code"] == "GTO_TICKET")["stock"] = 2
+    next(p for p in config["prizes"] if p["code"] == "GTO_TICKET")["stock"] = 1
     assert client.post("/prize-settings", json=config).status_code == 200
     body = {
         "request_id": "low-stock-gto-result",
@@ -1027,7 +1027,7 @@ def test_insufficient_stock_rolls_back_everything_and_stale_settings(client):
     assert client.get("/rewards").json() == []
     assert client.get(f"/users/{a}").json()["user"]["total_score"] == 0
     config = prize_settings(client)
-    assert next(p for p in config["prizes"] if p["code"] == "GTO_TICKET")["stock"] == 2
+    assert next(p for p in config["prizes"] if p["code"] == "GTO_TICKET")["stock"] == 1
     assert (
         client.post(
             "/rewards",
@@ -1212,3 +1212,25 @@ def test_wechat_admin_grant_revoke_and_audit(client, monkeypatch):
     offline = client.post("/users", json={"nickname": "线下玩家"}).json()["id"]
     assert client.post(f"/users/{offline}/admin", json={"enabled": True}).status_code == 422
     assert client.post("/users/999999/admin", json={"enabled": True}).status_code == 404
+
+
+def test_remembered_staff_login_lifetime_and_revocation(client):
+    import jwt
+    from datetime import datetime, timezone
+
+    for remember, hours in [(False, 8), (True, 30 * 24)]:
+        before = datetime.now(timezone.utc).timestamp()
+        response = client.post("/auth/login", json={
+            "username": "admin", "password": "test-password-123456",
+            "remember_me": remember,
+        })
+        assert response.status_code == 200
+        token = response.json()["access_token"]
+        claims = jwt.decode(token, main.settings.jwt_secret, algorithms=["HS256"])
+        assert hours * 3600 - 2 <= claims["exp"] - before <= hours * 3600 + 2
+        headers = {"Authorization": "Bearer " + token}
+        assert client.get("/mini/staff/me", headers=headers).status_code == 200
+    with main.Session() as session:
+        session.get(db.Admin, int(claims["sub"])).token_version += 1
+        session.commit()
+    assert client.get("/mini/staff/me", headers=headers).status_code == 401

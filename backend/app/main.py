@@ -84,6 +84,7 @@ def admin(auth: HTTPAuthorizationCredentials = Depends(security), db=Depends(ses
 
 
 class Login(BaseModel):
+    remember_me: bool = False
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=256)
 
@@ -113,7 +114,7 @@ def login(body: Login, db=Depends(session)):
         {
             "sub": str(account.id),
             "ver": account.token_version,
-            "exp": datetime.now(timezone.utc) + timedelta(hours=8),
+            "exp": datetime.now(timezone.utc) + (timedelta(days=30) if body.remember_me else timedelta(hours=8)),
         },
         settings.jwt_secret,
         algorithm="HS256",
@@ -313,7 +314,7 @@ RULES = {
     "regular": {
         "champion": (5, "REGULAR_TICKET", "常规赛门票"),
         "second": (3, "REGULAR_50_OFF", "常规赛五折门票"),
-        "third": (1, "REGULAR_70_OFF", "常规赛七折门票"),
+        "third": (1, "REGULAR_60_OFF", "常规赛六折门票"),
         "pool27": (0, "REGULAR_50_OFF", "常规赛五折门票"),
     },
     "gto": {

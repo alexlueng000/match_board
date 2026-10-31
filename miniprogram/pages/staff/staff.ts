@@ -2,6 +2,7 @@ import {staffRequest,staffLoggedIn,Reward,decorateReward,errorMessage,RequestErr
 interface StaffReward extends Reward {nickname:string;member_code:string}
 Page({
  data:{authenticated:false,username:'',password:'',busy:false,error:'',notice:'',reward:null as StaffReward|null},
+ onLoad(){this.setData({username:wx.getStorageSync('staff_username')||''})},
  onShow(){if(!this.data.busy)this.checkAccess()},
  async checkAccess(){
   this.setData({busy:true,error:'',reward:null});
@@ -24,8 +25,8 @@ Page({
   if(!this.data.username.trim()||!this.data.password){this.setData({error:'请输入店员账号和密码'});return}
   this.setData({busy:true,error:'',notice:'',reward:null});
   try{
-   const result=await staffRequest<{access_token:string}>('/auth/login','POST',{username:this.data.username.trim(),password:this.data.password});
-   wx.setStorageSync('staff_token',result.access_token);this.setData({authenticated:true,password:''});
+   const result=await staffRequest<{access_token:string}>('/auth/login','POST',{username:this.data.username.trim(),password:this.data.password,remember_me:true});
+   wx.setStorageSync('staff_token',result.access_token);wx.setStorageSync('staff_username',this.data.username.trim());this.setData({authenticated:true,password:''});
   }catch(error){this.setData({error:errorMessage(error)})}
   finally{this.setData({busy:false})}
  },

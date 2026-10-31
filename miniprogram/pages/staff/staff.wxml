@@ -4,6 +4,7 @@
   <view class="note">当前微信账号尚未取得管理员权限。可请管理员在后台玩家详情中授权，或使用已有后台账号登录。</view>
   <input placeholder="店员账号" value="{{username}}" maxlength="80" bindinput="usernameInput" disabled="{{busy}}"/>
   <input placeholder="密码" password value="{{password}}" maxlength="256" bindinput="passwordInput" disabled="{{busy}}"/>
+  <view class="note">登录后在本机保持30天，并记住账号；切换账号可退出当前登录。</view>
   <button class="full" bindtap="login" loading="{{busy}}" disabled="{{busy}}">店员登录</button>
  </block>
  <block wx:else>
