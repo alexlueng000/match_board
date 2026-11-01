@@ -7,9 +7,9 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from .db import User, Reward, settings, now
+from .db import User, Reward, settings, now, business_today
 from .avatars import read_avatar, store_avatar
-from .main import session, rankings, current_month
+from .main import session, rankings
 
 router = APIRouter(prefix="/mini", tags=["微信小程序"])
 bearer = HTTPBearer()
@@ -158,7 +158,7 @@ def update_avatar(
 @router.get("/me")
 def me(db=Depends(session), user=Depends(player)):
     from .exchanges import wallet
-    month = current_month(db)
+    month = business_today().strftime("%Y-%m")
     row = next(r for r in rankings(db, month) if r["id"] == user.id)
     return {**row, **wallet(db, user.id), "current_month": month, "is_admin": bool(user.admin_id), "profile_complete": bool(user.avatar_url and user.profile_consented_at)}
 
@@ -181,9 +181,10 @@ def ranking(scope: str = "monthly", db=Depends(session)):
     if scope not in ["monthly", "total"]:
         raise HTTPException(422, "榜单类型无效")
     key = "monthly_rank" if scope == "monthly" else "total_rank"
-    rows = sorted(rankings(db, current_month(db)), key=lambda r: r[key])
+    month = business_today().strftime("%Y-%m")
+    rows = sorted(rankings(db, month), key=lambda r: r[key])
     return {
-        "current_month": current_month(db),
+        "current_month": month,
         "rows": [
             {
                 "nickname": r["nickname"],

@@ -1226,3 +1226,35 @@ def test_remembered_staff_login_lifetime_and_revocation(client):
         session.get(db.Admin, int(claims["sub"])).token_version += 1
         session.commit()
     assert client.get("/mini/staff/me", headers=headers).status_code == 401
+
+
+@pytest.mark.parametrize("before,after", [
+    ("2026-10-31T15:59:59+00:00", "2026-10-31T16:00:00+00:00"),
+    ("2026-12-31T15:59:59+00:00", "2026-12-31T16:00:00+00:00"),
+])
+def test_mini_month_rolls_over_at_beijing_midnight(client, monkeypatch, before, after):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from app import mini
+
+    monkeypatch.setattr(mini, "exchange_code", lambda code: "month-rollover-" + code)
+    member = client.post("/mini/auth", json={"code": "alice", "nickname": "跨月玩家"}).json()
+    headers = {"Authorization": "Bearer " + member["access_token"]}
+    uid = client.get("/mini/me", headers=headers).json()["id"]
+    local_before = datetime.fromisoformat(before).astimezone(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
+    local_after = datetime.fromisoformat(after).astimezone(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None)
+    old_month, new_month = local_before.strftime("%Y-%m"), local_after.strftime("%Y-%m")
+    client.post("/settings/month", json={"month": old_month})
+    assert client.post(f"/users/{uid}/points", json={"month": old_month, "points": 5, "reason": "上月积分"}).status_code == 200
+    assert client.post(f"/users/{uid}/points", json={"month": new_month, "points": 3, "reason": "本月积分"}).status_code == 200
+    for local_time, month, score in [(local_before, old_month, 5), (local_after, new_month, 3)]:
+        monkeypatch.setattr(db, "now", lambda: local_time)
+        board = client.get("/mini/rankings?scope=monthly").json()
+        assert board["current_month"] == month
+        assert next(r for r in board["rows"] if r["member_code"] == member["member_code"])["score"] == score
+        me = client.get("/mini/me", headers=headers).json()
+        assert me["current_month"] == month and me["monthly_score"] == score
+        total = client.get("/mini/rankings?scope=total").json()
+        assert next(r for r in total["rows"] if r["member_code"] == member["member_code"])["score"] == 8
+    assert client.get("/settings").json()["current_month"] == old_month
+    assert client.get(f"/rankings?scope=monthly&month={old_month}").json()[0]["monthly_score"] == 5
