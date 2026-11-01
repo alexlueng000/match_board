@@ -60,6 +60,7 @@ Page({
    this.setData({reward:null,error:errorMessage(error)+'；请重新扫码确认门票最新状态',authenticated:error instanceof RequestError&&(error.statusCode===401||error.statusCode===403)?false:this.data.authenticated});
   }finally{this.setData({busy:false})}
  },
+ goAwards(){if(!this.data.busy)wx.navigateTo({url:'/pages/staff-awards/staff-awards'})},
  goResults(){if(!this.data.busy)wx.navigateTo({url:'/pages/staff-results/staff-results'})},
  logout(){if(this.data.busy)return;wx.removeStorageSync('staff_token');this.setData({authenticated:false,password:'',reward:null,error:'',notice:''})}
 });

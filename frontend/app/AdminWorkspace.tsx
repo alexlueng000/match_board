@@ -39,7 +39,7 @@ const statuses: Row = {
   cancelled: "已撤销",
   expired: "已失效",
 };
-const sourceLabels:Row={regular_champion:"常规赛冠军",regular_second:"常规赛亚军",regular_third:"常规赛季军",gto_champion:"GTO冠军",gto_second:"GTO亚军",gto_third:"GTO季军",manual_adjust:"手动调整"};
+const sourceLabels:Row={regular_champion:"常规赛冠军",regular_second:"常规赛亚军",regular_third:"常规赛季军",gto_champion:"GTO冠军",gto_second:"GTO亚军",gto_third:"GTO季军",manual_adjust:"手动调整",squid:"鱿鱼奖励"};
 const fmt = (v: any) => (v ? String(v).replace("T", " ").slice(0, 19) : "—");
 export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
   const [token, setToken] = useState(""),

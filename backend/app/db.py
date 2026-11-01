@@ -197,3 +197,16 @@ class Config(Base):
     __tablename__ = "config"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     value: Mapped[str] = mapped_column(String(100))
+
+
+class SpecialAward(Base):
+    __tablename__ = "special_awards"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+    request_payload: Mapped[str] = mapped_column(String(2000))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    date: Mapped[datetime] = mapped_column(Date)
+    quantity: Mapped[int]
+    created_by: Mapped[int] = mapped_column(ForeignKey("admins.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)

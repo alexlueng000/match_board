@@ -9,7 +9,8 @@
     "pages/sessions/sessions",
     "pages/privacy/privacy",
     "pages/staff/staff",
-    "pages/staff-results/staff-results"
+    "pages/staff-results/staff-results",
+    "pages/staff-awards/staff-awards"
   ],
   "window": {
     "navigationBarTextStyle": "white",

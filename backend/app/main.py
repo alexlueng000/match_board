@@ -694,6 +694,8 @@ app.include_router(mini_router)
 app.include_router(match_router)
 app.include_router(prize_router)
 app.include_router(exchange_router)
+from .special_awards import router as special_award_router
+app.include_router(special_award_router)
 app.mount(
     "/assets/mini",
     StaticFiles(directory=Path(__file__).resolve().parents[1] / "assets" / "mini"),

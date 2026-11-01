@@ -1258,3 +1258,62 @@ def test_mini_month_rolls_over_at_beijing_midnight(client, monkeypatch, before, 
         assert next(r for r in total["rows"] if r["member_code"] == member["member_code"])["score"] == 8
     assert client.get("/settings").json()["current_month"] == old_month
     assert client.get(f"/rankings?scope=monthly&month={old_month}").json()[0]["monthly_score"] == 5
+
+
+def test_independent_squid_award_points_and_idempotency(client):
+    uid = players(client)[0]
+    body = {"request_id": "squid-award-request-1", "user_id": uid,
+            "kind": "squid", "date": "2026-11-01", "quantity": 3}
+    result = client.post("/special-awards", json=body)
+    assert result.status_code == 200
+    assert client.post("/special-awards", json=body).json()["duplicate"] is True
+    assert client.post("/special-awards", json={**body, "quantity": 4}).status_code == 409
+    record = client.get(f"/users/{uid}").json()
+    assert record["user"]["total_score"] == 3
+    assert record["points"][0]["source_type"] == "squid"
+    assert record["points"][0]["month_key"] == "2026-11"
+    assert record["rewards"] == []
+    assert client.get("/competitions").json() == []
+
+
+@pytest.mark.parametrize("event_type,code", [("regular", "REGULAR_50_OFF"), ("gto", "GTO_50_OFF")])
+def test_independent_pool27_awards_tickets_without_points(client, event_type, code):
+    uid = players(client)[0]
+    body = {"request_id": "pool27-independent-" + event_type, "user_id": uid,
+            "kind": "pool27", "event_type": event_type, "date": "2026-11-01", "quantity": 2}
+    assert client.post("/special-awards", json=body).status_code == 200
+    assert client.post("/special-awards", json=body).json()["duplicate"] is True
+    record = client.get(f"/users/{uid}").json()
+    assert record["user"]["total_score"] == 0
+    assert [r["reward_type"] for r in record["rewards"]] == [code, code]
+    assert len({r["redeem_code"] for r in record["rewards"]}) == 2
+    assert client.get("/competitions").json() == []
+
+
+def test_special_award_stock_failure_rolls_back_and_retry(client):
+    uid = players(client)[0]
+    config = prize_settings(client)
+    next(p for p in config["prizes"] if p["code"] == "REGULAR_50_OFF")["stock"] = 1
+    assert client.post("/prize-settings", json=config).status_code == 200
+    body = {"request_id": "pool27-stock-request", "user_id": uid,
+            "kind": "pool27", "event_type": "regular", "date": "2026-11-01", "quantity": 2}
+    assert client.post("/special-awards", json=body).status_code == 409
+    assert client.get("/rewards").json() == []
+    with main.Session() as session:
+        assert session.scalar(select(func.count()).select_from(db.SpecialAward)) == 0
+        assert session.get(db.Prize, "REGULAR_50_OFF").stock == 1
+    config = prize_settings(client)
+    next(p for p in config["prizes"] if p["code"] == "REGULAR_50_OFF")["stock"] = 2
+    assert client.post("/prize-settings", json=config).status_code == 200
+    assert client.post("/special-awards", json=body).status_code == 200
+
+
+def test_special_award_validates_input_and_permissions(client):
+    uid = players(client)[0]
+    body = {"request_id": "special-validation-1", "user_id": uid,
+            "kind": "squid", "date": "2026-11-01", "quantity": 1}
+    for patch in [{"quantity": 0}, {"quantity": 21}, {"quantity": 1.5}, {"kind": "pool27"}, {"event_type": "gto"}, {"date": "invalid"}]:
+        assert client.post("/special-awards", json={**body, **patch}).status_code == 422
+    assert client.post("/special-awards", json={**body, "user_id": 999999}).status_code == 404
+    assert client.post("/special-awards", json=body, headers={"Authorization": ""}).status_code in (401, 403)
+    assert client.get("/rewards").json() == []

@@ -101,3 +101,5 @@ Docker API 启动先执行 Alembic 数据库迁移，再初始化管理员；后
 备份数据库：`docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction nuts' > nuts-backup.sql`。备份文件应放在安全位置，升级前先完成备份。
 
 小程序店员账号登录会在本机保存登录凭证，保持30天并记住账号，不保存密码；“切换店员账号”清除登录凭证。后台网页登录默认仍为8小时，管理员凭证版本失效后需重新登录。
+
+小程序“门店管理 → 独立奖励 · 27收池 / 鱿鱼”独立录入玩家、日期和1–20次/个。27收池按常规赛或GTO的后台奖品规则发票，不加分；鱿鱼每个加1分，按所选日期计入月榜和总榜，不发票。请求幂等，网络失败后可确认原提交，不重复发放。首次部署须执行 `python -m alembic upgrade head`，新增独立奖励记录表（版本 `2c3d4e5f6071`）。

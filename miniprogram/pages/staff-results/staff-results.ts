@@ -11,8 +11,7 @@ const pendingKey='staff_competition_pending';
 const emptyPlaces=():Place[]=>[
  {key:'champion',label:'冠军 · 第1名',player:null},
  {key:'second',label:'亚军 · 第2名',player:null},
- {key:'third',label:'季军 · 第3名',player:null},
- {key:'pool27',label:'27收池（选填）',player:null}
+ {key:'third',label:'季军 · 第3名',player:null}
 ];
 function today(){return new Date(Date.now()+8*3600000).toISOString().slice(0,10)}
 Page({
@@ -79,7 +78,7 @@ Page({
   if(new Set(places.slice(0,3).map(row=>row.player!.id)).size!==3){this.setData({error:'前三名必须是不同玩家'});return}
   const body:Payload={request_id:'mini-result-'+Date.now()+'-'+Math.random().toString(36).slice(2,14),
    type:this.data.typeIndex===1?'gto':'regular',date:this.data.date,
-   champion:places[0].player!.id,second:places[1].player!.id,third:places[2].player!.id,pool27:places[3].player?places[3].player.id:null};
+   champion:places[0].player!.id,second:places[1].player!.id,third:places[2].player!.id,pool27:null};
   if(body.type==='gto')body.champion_reward='tickets';
   if(this.data.sessionIndex)body.session_id=this.data.sessions[this.data.sessionIndex-1].id;
   const summary=[this.data.sessionLabels[this.data.sessionIndex],body.date+' · '+this.data.typeLabels[this.data.typeIndex],

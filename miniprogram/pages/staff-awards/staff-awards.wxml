@@ -1,0 +1,15 @@
+<view class="page results-page">
+ <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{notice}}" class="success">{{notice}}</view>
+ <view wx:if="{{pending}}" class="card"><view class="card-heading">上一次奖励待确认</view><view class="summary">{{pending.summary}}</view><view class="note">重复确认不会重复发奖或加分，请先确认这笔奖励。</view><button class="full" bindtap="retry" disabled="{{busy || loading}}" loading="{{busy}}">确认上一次奖励</button></view>
+ <view wx:else class="card">
+  <view class="card-heading">独立奖励录入</view>
+  <view class="field-label">奖励类型 *</view><picker range="{{kindLabels}}" value="{{kindIndex}}" bindchange="kindChange" disabled="{{busy}}"><view class="picker-field">{{kindLabels[kindIndex]}} ›</view></picker>
+  <view class="field-label">奖励日期 *</view><picker mode="date" value="{{date}}" bindchange="dateChange" disabled="{{busy}}"><view class="picker-field">{{date}} ›</view></picker>
+  <block wx:if="{{kindIndex === 0}}"><view class="field-label">赛事类型 *</view><picker range="{{typeLabels}}" value="{{typeIndex}}" bindchange="typeChange" disabled="{{busy}}"><view class="picker-field">{{typeLabels[typeIndex]}} ›</view></picker></block>
+  <view class="field-label">玩家 *</view><button class="player-field button-ghost" bindtap="choose" disabled="{{busy || loading || !ready}}">{{player ? player.nickname + ' · ' + player.member_code : '搜索选择玩家'}} ›</button>
+  <view class="field-label">{{kindIndex === 0 ? '27收池次数' : '鱿鱼数量'}} *</view><input type="number" value="{{quantity}}" bindinput="quantityInput" disabled="{{busy}}" maxlength="2"/>
+  <view class="note">每次填写1至20。{{kindIndex === 0 ? '27收池不加分，按赛事类型及后台27收池奖品设置发放门票。' : '每个鱿鱼加1分，按奖励日期计入月榜和总榜，不发放门票。'}}</view>
+  <button class="full" bindtap="confirm" disabled="{{busy || loading || !ready}}" loading="{{busy}}">确认发放奖励</button><button wx:if="{{!ready && !loading}}" class="full button-ghost" bindtap="load">重新加载</button>
+ </view>
+ <view wx:if="{{editing}}" class="overlay" bindtap="close"><view class="player-panel card" catchtap="stopTap"><view class="card-heading"><text>搜索选择玩家</text><text class="more" bindtap="close">关闭</text></view><input placeholder="输入昵称 / 会员 ID" value="{{search}}" bindinput="searchInput" focus maxlength="80"/><scroll-view scroll-y class="player-list"><button wx:for="{{filtered}}" wx:key="id" class="player-option button-ghost" data-id="{{item.id}}" bindtap="select">{{item.nickname}} · {{item.member_code}}</button><view wx:if="{{!filtered.length}}" class="empty">未找到匹配玩家</view></scroll-view></view></view>
+</view>
