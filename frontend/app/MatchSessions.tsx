@@ -59,7 +59,7 @@ export default function MatchSessions({ api, onSaved, sessionId, prizeConfig = {
         await mutate('/competitions', { ...f, session_id: detail.id, type: detail.type, date: detail.starts_at.slice(0,10), request_id: requestId, champion: Number(f.champion), second: Number(f.second), third: Number(f.third), pool27: f.pool27 ? Number(f.pool27) : null }, '比赛已结束，积分与奖励已发放');
       }}>
         {([['champion','冠军'],['second','亚军'],['third','季军'],['pool27','27收池']] as const).map(([name,label]) => <label key={name}>{label}{name !== 'pool27' && <b className="required"> *</b>}<select name={name} required={name !== 'pool27'} defaultValue=""><option value="">选择本场已到场玩家</option>{checked.map((r: Row) => <option key={r.user_id} value={r.user_id}>{r.nickname} · {r.member_code}</option>)}</select></label>)}
-        {detail.type === 'gto' && <label>GTO 冠军奖励<select name="champion_reward"><option value="tickets">{awardLabel(prizeConfig,"gto_champion_tickets","冠军方案 A")}</option><option value="gift">{awardLabel(prizeConfig,"gto_champion_gift","冠军方案 B")}</option></select></label>}
+        {detail.type === 'gto' && <label>GTO 冠军奖励<select name="champion_reward"><option value="tickets">{awardLabel(prizeConfig,"gto_champion_tickets","冠军方案 A")}</option></select></label>}
         <div className="form-footer"><p>常规赛：5 / 3 / 1 分；GTO：10 / 6 / 2 分。至少3位已到场玩家才能记分。</p><button disabled={busy || checked.length < 3}>确认结果并结束比赛</button></div>
       </form>}
       {detail.status === 'finished' && <p className="note">已关联赛事 #{detail.competition_id}，可在“赛事记分”的最近赛事查看发放明细。</p>}

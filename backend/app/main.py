@@ -366,6 +366,8 @@ def competition(body: CompetitionInput, db=Depends(session), a=Depends(admin)):
         raise HTTPException(422, "前三名必须是不同玩家")
     if body.type == "gto" and not body.champion_reward:
         raise HTTPException(422, "请选择GTO冠军奖励")
+    if body.type == "gto" and body.champion_reward == "gift":
+        raise HTTPException(422, "GTO冠军礼品奖励已取消，请刷新后使用门票奖励")
     match = None
     if body.session_id is not None:
         match = db.scalar(

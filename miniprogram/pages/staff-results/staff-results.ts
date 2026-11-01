@@ -18,7 +18,7 @@ function today(){return new Date(Date.now()+8*3600000).toISOString().slice(0,10)
 Page({
  data:{date:today(),typeIndex:0,typeLabels:['常规赛','GTO 赛事'],sessionIndex:0,sessionLabels:['独立赛事 / 历史补录'],
   sessions:[] as Match[],players:[] as Player[],eligible:[] as Player[],places:emptyPlaces(),
-  rewardIndex:0,rewardLabels:['冠军方案 A','冠军方案 B'],editing:'',search:'',filtered:[] as Player[],
+  rewardIndex:0,rewardLabels:['GTO赛事门票 × 1'],editing:'',search:'',filtered:[] as Player[],
   pending:null as Pending|null,loading:false,busy:false,error:'',notice:'',ready:false},
  submitting:false,
  onShow(){if(!this.data.busy)this.load()},
@@ -30,7 +30,7 @@ Page({
     staffRequest<Player[]>('/users'),staffRequest<Match[]>('/sessions?day='+this.data.date),staffRequest<PrizeConfig>('/prize-settings')
    ]);
    const running=sessions.filter(row=>row.status==='running'&&!row.competition_id);
-   const rewardLabels=['tickets','gift'].map((mode,index)=>{
+   const rewardLabels=['tickets'].map((mode,index)=>{
     const rule=config.rules.find(row=>row.key==='gto_champion_'+mode);
     const prize=config.prizes.find(row=>row.code===(rule?rule.prize_code:undefined));
     return rule&&prize?prize.name+' × '+rule.quantity:'冠军方案 '+(index===0?'A':'B');
@@ -80,7 +80,7 @@ Page({
   const body:Payload={request_id:'mini-result-'+Date.now()+'-'+Math.random().toString(36).slice(2,14),
    type:this.data.typeIndex===1?'gto':'regular',date:this.data.date,
    champion:places[0].player!.id,second:places[1].player!.id,third:places[2].player!.id,pool27:places[3].player?places[3].player.id:null};
-  if(body.type==='gto')body.champion_reward=this.data.rewardIndex===0?'tickets':'gift';
+  if(body.type==='gto')body.champion_reward='tickets';
   if(this.data.sessionIndex)body.session_id=this.data.sessions[this.data.sessionIndex-1].id;
   const summary=[this.data.sessionLabels[this.data.sessionIndex],body.date+' · '+this.data.typeLabels[this.data.typeIndex],
    ...places.filter(row=>row.player).map(row=>row.label+'：'+row.player!.nickname+' · '+row.player!.member_code),

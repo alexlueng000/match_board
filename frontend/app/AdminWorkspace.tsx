@@ -609,7 +609,6 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                         <option value="tickets">
                           {awardLabel(prizeConfig,"gto_champion_tickets","冠军方案 A")}
                         </option>
-                        <option value="gift">{awardLabel(prizeConfig,"gto_champion_gift","冠军方案 B")}</option>
                       </select>
                     </label>
                   )}

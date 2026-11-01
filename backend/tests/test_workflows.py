@@ -183,7 +183,6 @@ def test_point_exchange_is_retired_without_changing_points_stock_or_rewards(clie
 @pytest.mark.parametrize("event_type,choice,points,reward_types", [
     ("regular", None, [5, 3, 1, 0], [["REGULAR_TICKET"], ["REGULAR_50_OFF"], ["REGULAR_60_OFF"], ["REGULAR_50_OFF"]]),
     ("gto", "tickets", [10, 6, 2, 0], [["GTO_TICKET"], ["GTO_TICKET"], ["GTO_50_OFF"], ["GTO_50_OFF"]]),
-    ("gto", "gift", [10, 6, 2, 0], [["GIFT"], ["GTO_TICKET"], ["GTO_50_OFF"], ["GTO_50_OFF"]]),
 ])
 def test_results_directly_award_rank_tickets_without_spending_points(client, event_type, choice, points, reward_types):
     winners = players(client) + [client.post("/users", json={"nickname": "27收池玩家"}).json()["id"]]
@@ -532,7 +531,7 @@ def test_point_balances_are_traceable(client):
     assert client.get("/dashboard").json()["month_points"] == 5
 
 
-def test_gto_gift_choice_is_recorded(client):
+def test_gto_gift_choice_is_rejected_without_awarding(client):
     a, b, c = players(client)
     response = client.post(
         "/competitions",
@@ -546,18 +545,11 @@ def test_gto_gift_choice_is_recorded(client):
             "champion_reward": "gift",
         },
     )
-    assert response.status_code == 200
-    record = client.get(f"/users/{a}").json()
-    assert record["user"]["total_score"] == 10
-    assert len(record["rewards"]) == 1
-    assert record["rewards"][0]["reward_type"] == "GIFT"
-    result = client.get(f'/competitions/{response.json()["id"]}').json()
-    assert (
-        next(r for r in result["results"] if r["result_type"] == "champion")[
-            "reward_choice"
-        ]
-        == "gift"
-    )
+    assert response.status_code == 422
+    assert "礼品奖励已取消" in response.json()["detail"]
+    assert client.get(f"/users/{a}").json()["user"]["total_score"] == 0
+    assert client.get("/competitions").json() == []
+    assert client.get("/rewards").json() == []
 
 
 def test_monthly_tie_uses_earning_time(client):

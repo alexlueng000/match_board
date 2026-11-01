@@ -22,7 +22,7 @@
   </block>
   <block wx:if="{{typeIndex === 1}}">
    <view class="field-label">GTO 冠军奖励</view>
-   <picker range="{{rewardLabels}}" value="{{rewardIndex}}" bindchange="rewardChange" disabled="{{busy || loading}}"><view class="picker-field">{{rewardLabels[rewardIndex]}} ›</view></picker>
+   <view class="note">{{rewardLabels[0]}}</view>
   </block>
   <view class="note">{{typeIndex === 1 ? 'GTO：冠军10分 / 亚军6分 / 季军2分' : '常规赛：冠军5分 / 亚军3分 / 季军1分'}}。奖品按后台当前设置发放。</view>
   <button class="full" bindtap="confirm" loading="{{busy || loading}}" disabled="{{busy || loading || !ready}}">确认名次并发放积分与奖励</button>
