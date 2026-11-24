@@ -19,7 +19,7 @@ def test_exchange_migration_preserves_existing_members_points_and_stock(tmp_path
     from app.db import Base
     legacy = MetaData()
     for table in Base.metadata.sorted_tables:
-        if table.name != "exchange_orders":
+        if table.name not in {"exchange_orders", "special_awards", "wallets", "wallet_transactions", "ticket_products", "recharge_plans", "user_coupons", "orders", "tickets", "refunds"}:
             table.to_metadata(legacy)
     legacy.tables["prizes"]._columns.remove(legacy.tables["prizes"].c.exchange_points)
     legacy.tables["prizes"]._columns.remove(legacy.tables["prizes"].c.deleted)
@@ -48,7 +48,7 @@ def test_exchange_migration_preserves_existing_members_points_and_stock(tmp_path
     with engine.connect() as connection:
         assert connection.execute(text("SELECT nickname FROM users WHERE id=1")).scalar() == "existing-member"
         assert connection.execute(text("SELECT SUM(points_change) FROM point_logs WHERE user_id=1")).scalar() == 12
-        assert tuple(connection.execute(text("SELECT stock,version,exchange_points FROM prizes WHERE code='REGULAR_TICKET'")).one()) == (7, 2, 5)
+        assert tuple(connection.execute(text("SELECT stock,version,exchange_points FROM prizes WHERE code='REGULAR_TICKET'")).one()) == (7, 3, 5)  # V1 award-default migration increments inventory version.
         assert connection.execute(text("SELECT admin_id FROM users WHERE id=1")).scalar() is None
     assert {"admin_id", "admin_granted_by", "admin_changed_at"}.issubset({c["name"] for c in inspect(engine).get_columns("users")})
     assert "exchange_orders" in inspect(engine).get_table_names()

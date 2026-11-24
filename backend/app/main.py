@@ -704,3 +704,14 @@ app.mount(
 from .avatars import AVATAR_DIR
 
 app.mount("/assets/avatars", StaticFiles(directory=AVATAR_DIR), name="member-avatars")
+
+from .wallets import router as wallet_router
+app.include_router(wallet_router)
+from .commerce import router as commerce_router
+app.include_router(commerce_router)
+from .payments import router as payment_router
+app.include_router(payment_router)
+from .tickets import router as ticket_router
+app.include_router(ticket_router)
+from .commerce_admin import router as commerce_admin_router
+app.include_router(commerce_admin_router)

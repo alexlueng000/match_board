@@ -22,6 +22,8 @@ const fetchMock=vi.fn(async(input: string,options?:RequestInit)=>{
     players=players.map(p=>p.id===Number(path.split('/')[2])?{...p,monthly_score:p.monthly_score+body.points,total_score:p.total_score+body.points}:p);
     result={ok:true};
   }
+  else if(/^\/users\/\d+\/wallet$/.test(path))result={cash_balance:0,bonus_balance:0,total_balance:0};
+  else if(/^\/users\/\d+\/wallet\/transactions$/.test(path)||path==='/commerce/orders')result={items:[],next_cursor:null};
   else if(path==='/prize-settings')result={prizes:[],rules:[]};
   else if(path==='/reward-types')result={GTO_TICKET:'GTO赛事门票',GIFT:'GTO冠军礼品'};
   else if(path==='/competitions'&&body){

@@ -1,0 +1,103 @@
+from test_workflows import client
+from datetime import timedelta
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import select, func
+from app import main
+from app.db import TicketProduct, Ticket, Order, UserCoupon, now
+from app.commerce import OrderService
+
+
+@pytest.fixture()
+def shop(client, monkeypatch):
+    from app import mini
+    monkeypatch.setattr(mini,'exchange_code',lambda code:'shop-'+code)
+    login=client.post('/mini/auth',json={'code':'a','nickname':'购票会员'}).json()
+    headers={'Authorization':'Bearer '+login['access_token']}
+    uid=client.get('/mini/me',headers=headers).json()['id']
+    with main.Session.begin() as db:
+        regular=TicketProduct(code='REGULAR',name='常规赛',event_type='regular',price=3680)
+        gto=TicketProduct(code='GTO',name='GTO',event_type='gto',price=7800)
+        db.add_all([regular,gto]);db.flush();pid,gid=regular.id,gto.id
+    return client,headers,uid,pid,gid
+
+
+def issue(shop,kind,key):
+    c,h,uid,pid,gid=shop
+    r=c.post('/commerce/coupons',json=dict(user_id=uid,coupon_type=kind,reason='名次奖励',request_id=key))
+    assert r.status_code==200,r.text
+    return r.json()
+
+
+def create(shop,key='o1',**extra):
+    c,h,uid,pid,gid=shop
+    return c.post('/mini/orders',headers=h,json=dict(request_id=key,product_id=pid,payment_method='balance',**extra))
+
+
+def test_coupon_quote_lock_cancel_and_best_fixed_price(shop):
+    c,h,uid,pid,gid=shop
+    first=issue(shop,'REGULAR_50_OFF','c1');issue(shop,'REGULAR_60_OFF','c2');issue(shop,'GTO_50_OFF','c3')
+    assert issue(shop,'REGULAR_50_OFF','c1')['id']==first['id']
+    q=c.get(f'/mini/products/{pid}/quote',headers=h).json()
+    assert q['pay_amount']==2500 and len(q['coupons'])==2
+    order=create(shop).json();assert order['coupon_id']==first['id'] and order['coupon_name']=='常规赛五折券'
+    assert create(shop).json()['id']==order['id']
+    assert c.get(f'/mini/products/{pid}/quote',headers=h).json()['pay_amount']==3000
+    assert c.post(f"/commerce/coupons/{first['id']}/cancel",json={'reason':'撤销'}).status_code==409
+    assert c.post('/mini/orders/'+order['order_no']+'/cancel',headers=h).json()['status']=='cancelled'
+    assert c.get(f'/mini/products/{pid}/quote',headers=h).json()['pay_amount']==2500
+    assert c.post('/mini/orders/'+order['order_no']+'/balance-pay',headers=h).status_code==409
+    assert c.post(f"/commerce/coupons/{first['id']}/cancel",json={'reason':'撤销'}).status_code==200
+    assert c.get(f'/mini/products/{gid}/quote',headers=h).json()['pay_amount']==3900
+
+
+def test_balance_payment_is_atomic_and_idempotent(shop,monkeypatch):
+    c,h,uid,pid,gid=shop
+    coupon=issue(shop,'REGULAR_50_OFF','c1')
+    order=create(shop).json();path='/mini/orders/'+order['order_no']+'/balance-pay'
+    assert c.post(path,headers=h).status_code==409
+    assert c.get('/mini/orders/'+order['order_no'],headers=h).json()['status']=='pending'
+    assert c.get('/mini/coupons',headers=h).json()[0]['status']=='locked'
+    c.post(f'/users/{uid}/wallet/adjust',json=dict(cash_change=2000,bonus_change=1000,reason='线下补录',request_id='seed'))
+    original=OrderService.fulfill
+    def fail(db,order):
+        original(db,order)
+        raise HTTPException(503,'模拟出票失败')
+    monkeypatch.setattr(OrderService,'fulfill',fail)
+    assert c.post(path,headers=h).status_code==503
+    assert c.get('/mini/wallet',headers=h).json()['total_balance']==3000
+    assert c.get('/mini/coupons',headers=h).json()[0]['status']=='locked'
+    monkeypatch.setattr(OrderService,'fulfill',original)
+    paid=c.post(path,headers=h).json();assert paid['status']=='paid' and paid['ticket_id']
+    assert (paid['cash_paid'],paid['bonus_paid'])==(1500,1000)
+    assert c.post(path,headers=h).json()['ticket_id']==paid['ticket_id']
+    assert c.get('/mini/wallet',headers=h).json()['total_balance']==500
+    assert c.get('/mini/coupons',headers=h).json()[0]['status']=='used'
+    with main.Session() as db:
+        assert db.scalar(select(func.count(Ticket.id)))==1
+    assert c.post('/mini/orders/'+order['order_no']+'/cancel',headers=h).status_code==409
+
+
+def test_expiration_releases_coupon_and_rejects_late_payment(shop):
+    from app.commerce_jobs import expire_orders
+    c,h,uid,pid,gid=shop
+    issue(shop,'REGULAR_50_OFF','c1');order=create(shop).json()
+    with main.Session.begin() as db:
+        o=db.scalar(select(Order).where(Order.order_no==order['order_no']))
+        o.expires_at=now()-timedelta(seconds=1)
+    assert c.post('/mini/orders/'+order['order_no']+'/balance-pay',headers=h).status_code==409
+    assert expire_orders()==1 and expire_orders()==0
+    assert c.get('/mini/coupons',headers=h).json()[0]['status']=='unused'
+    assert c.get('/mini/orders/'+order['order_no'],headers=h).json()['status']=='expired'
+
+
+def test_order_ownership_server_pricing_and_no_fake_wechat_payment(shop,monkeypatch):
+    c,h,uid,pid,gid=shop
+    assert c.post('/mini/orders',headers=h,json=dict(request_id='evil',product_id=pid,payment_method='balance',pay_amount=1)).status_code==422
+    assert c.post('/mini/orders',headers=h,json=dict(request_id='wx',product_id=pid,payment_method='wechat')).status_code==503
+    order=create(shop).json()
+    assert c.post('/mini/orders',headers=h,json=dict(request_id='o1',product_id=gid,payment_method='balance')).status_code==409
+    login=c.post('/mini/auth',json={'code':'b','nickname':'另一会员'}).json();other={'Authorization':'Bearer '+login['access_token']}
+    assert c.get('/mini/orders/'+order['order_no'],headers=other).status_code==404
+    assert c.post('/mini/orders/'+order['order_no']+'/balance-pay',headers=other).status_code==404
+    assert c.post('/commerce/coupons',headers=h,json=dict(user_id=uid,coupon_type='REGULAR_50_OFF',reason='越权',request_id='evil')).status_code==401

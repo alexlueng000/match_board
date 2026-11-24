@@ -310,6 +310,10 @@ def test_mysql_parallel_retired_exchange_cannot_spend(client, monkeypatch):
 
 
 def test_transaction_idempotency_month_and_rewards(client):
+    # Custom two-ticket award makes single-ticket redemption independent of defaults.
+    config = prize_settings(client)
+    next(r for r in config["rules"] if r["key"] == "gto_champion_tickets")["quantity"] = 2
+    assert client.post("/prize-settings", json=config).status_code == 200
     a, b, c = players(client)
     payload = {
         "request_id": "unique-request-123",
@@ -1033,6 +1037,11 @@ def test_insufficient_stock_rolls_back_everything_and_stale_settings(client):
         == 409
     )
     assert client.get("/rewards").json() == []
+    # Replenish before testing successful issuance and stale inventory writes.
+    config = prize_settings(client)
+    next(p for p in config["prizes"] if p["code"] == "GTO_TICKET")["stock"] = 2
+    assert client.post("/prize-settings", json=config).status_code == 200
+    config = prize_settings(client)
     assert (
         client.post(
             "/rewards",

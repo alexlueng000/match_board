@@ -1,8 +1,10 @@
 "use client";
+import CommerceDesk from "./CommerceDesk";
 import MatchSessions from "./MatchSessions";
 import CreatePlayerModal from "./CreatePlayerModal";
 import PlayerSelect from "./PlayerSelect";
 import RedemptionDesk from "./RedemptionDesk";
+import MemberWallet from "./MemberWallet";
 import MemberAdminAccess from "./MemberAdminAccess";
 import ManualRewardForm from "./ManualRewardForm";
 import PrizeSettings, {awardLabel} from "./PrizeSettings";
@@ -31,6 +33,7 @@ const nav = [
   ["rewards", "奖励管理", Gift],
   ["prizes", "奖品设置", Gift],
   ["redeem", "到店核销", ScanLine],
+  ["commerce", "交易管理", Gift],
   ["settings", "月赛设置", Settings],
 ] as const;
 const statuses: Row = {
@@ -90,11 +93,11 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
           sessionStorage.removeItem("nuts_token");
           setToken("");
         }
-        throw new Error(
+        throw Object.assign(new Error(
           typeof result.detail === "string"
             ? result.detail
             : "请检查必填项与输入格式",
-        );
+        ), {status:r.status});
       }
       return result;
     },
@@ -799,6 +802,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
             </>
           )}
           {tab === "redeem" && <RedemptionDesk api={api} onSaved={load}/>}
+          {tab === "commerce" && <CommerceDesk api={api} players={players as {id:number;nickname:string;member_code:string}[]}/> }
           {tab === "settings" && (
             <section className="card">
               <div className="card-heading">
@@ -906,6 +910,8 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                   {detail.user.member_code} · 本月 {detail.user.monthly_score}{" "}
                   分 · 累计 {detail.user.total_score} 分
                 </p>
+                <CommerceDesk key={"commerce-"+detail.user.id} userId={detail.user.id} api={api} players={players as {id:number;nickname:string;member_code:string}[]}/>
+                <MemberWallet key={"wallet-"+detail.user.id} userId={detail.user.id} api={api}/>
                 <MemberAdminAccess key={detail.user.id} member={detail.user} disabled={busy} api={api} onSaved={async () => setDetail(await api("/users/" + detail.user.id))}/>
                 <ManualRewardForm key={detail.user.id} types={types} disabled={busy} onIssue={async (body) => {
                   setBusy(true);

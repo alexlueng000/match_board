@@ -20,13 +20,22 @@ services:
     build: ./backend
     volumes:
       - avatar-data:/app/uploads
-    environment:
+      - ./backend/secrets:/run/wechat-pay:ro
+    environment: &api-environment
       DATABASE_URL: mysql+pymysql://nuts:${MYSQL_PASSWORD}@mysql:3306/nuts
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       WECHAT_APP_ID: ${WECHAT_APP_ID:-}
       WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+      WECHAT_PAY_ENABLED: ${WECHAT_PAY_ENABLED:-false}
+      WECHAT_MCH_ID: ${WECHAT_MCH_ID:-}
+      WECHAT_MCH_SERIAL_NO: ${WECHAT_MCH_SERIAL_NO:-}
+      WECHAT_PRIVATE_KEY_PATH: ${WECHAT_PRIVATE_KEY_PATH:-/run/wechat-pay/merchant.pem}
+      WECHAT_API_V3_KEY: ${WECHAT_API_V3_KEY:-}
+      WECHAT_PAY_NOTIFY_URL: ${WECHAT_PAY_NOTIFY_URL:-}
+      WECHAT_PAY_PUBLIC_KEY_ID: ${WECHAT_PAY_PUBLIC_KEY_ID:-}
+      WECHAT_PAY_PUBLIC_KEY_PATH: ${WECHAT_PAY_PUBLIC_KEY_PATH:-/run/wechat-pay/wechat-public.pem}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       TZ: Asia/Shanghai
     healthcheck:
@@ -38,6 +47,16 @@ services:
     ports: ["8000:8000"]
     depends_on:
       mysql:
+        condition: service_healthy
+    restart: unless-stopped
+  commerce-worker:
+    build: ./backend
+    command: ["python", "-m", "app.commerce_jobs", "run"]
+    environment: *api-environment
+    volumes:
+      - ./backend/secrets:/run/wechat-pay:ro
+    depends_on:
+      api:
         condition: service_healthy
     restart: unless-stopped
   admin:

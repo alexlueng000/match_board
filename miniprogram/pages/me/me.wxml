@@ -15,6 +15,8 @@
   <button class="full button-ghost" bindtap="logout">退出登录</button>
  </view>
  <view class="card" wx:else><view class="empty">登录后查看你的会员档案</view><button class="full" bindtap="login">微信登录</button></view>
+ <view class="card"><view class="card-heading">赛事与账户</view><block wx:if="{{user}}"><view class="stat-value">¥{{walletTotal}}</view><view class="muted">现金 ¥{{walletCash}} · 赠送 ¥{{walletBonus}}</view><view wx:if="{{walletError}}" class="note">余额暂不可用：{{walletError}}</view></block><button class="full" bindtap="goCommerce" data-tab="buy">赛事购票</button><button class="full button-ghost" bindtap="goCommerce" data-tab="recharge">我的余额 · 充值与流水</button><view class="row"><text class="more" bindtap="goCommerce" data-tab="coupons">我的优惠券 ›</text><text class="more" bindtap="goCommerce" data-tab="tickets">我的门票 ›</text><text class="more" bindtap="goCommerce" data-tab="orders">我的订单 ›</text></view></view>
+ <view class="card" wx:if="{{showPaymentDemo}}"><view class="card-heading">赛事购票与会员充值</view><view class="muted">体验充值赠送、优惠券抵扣与门票核销</view><button class="full" bindtap="goPaymentDemo">支付 Demo · 免费体验</button></view>
  <view class="card"><button class="full button-ghost" bindtap="goStaff">门店管理 · 记分 / 核销</button></view>
  <view class="card"><view class="card-heading">参赛与奖励说明</view>
   <view class="note">管理员确认比赛名次后，积分和对应门票直接发放到获奖玩家账号，可在“奖励”中查看。</view>
