@@ -150,3 +150,29 @@ def test_recharge_callback_rolls_back_both_balances_on_failure_and_survives_disa
     # Disabling NEW payment attempts must not discard legitimate outstanding callbacks.
     assert send(c,keys,data).status_code==204
     assert c.get('/mini/wallet',headers=h).json()['total_balance']==60000
+
+
+def test_cancel_before_prepay_requires_verified_missing_order(shop, keys, monkeypatch):
+    import httpx
+    from test_commerce_orders import issue, create
+    c, headers, _, _, _ = shop
+    coupon = issue(shop, 'REGULAR_50_OFF', 'coupon')
+    order = c.post('/mini/orders', headers=headers, json=dict(
+        request_id='before-prepay', product_id=shop[3], payment_method='wechat')).json()
+    path = '/mini/orders/' + order['order_no'] + '/cancel'
+    body = b'{"code":"ORDER_NOT_EXIST"}'
+    for status, content, signed, expected in [
+        (404, body, False, 400),
+        (503, body, True, 502),
+        (200, b'null', True, 502),
+        (404, b'{"code":"OTHER"}', True, 502),
+        (404, body, True, 200),
+    ]:
+        def remote(method, url, **kwargs):
+            assert method == 'GET' and order['order_no'] in url
+            return httpx.Response(status, content=content, headers=keys[2](content) if signed else {})
+        monkeypatch.setattr(httpx, 'request', remote)
+        assert c.post(path, headers=headers).status_code == expected
+        state = c.get('/mini/coupons', headers=headers).json()[0]['status']
+        assert state == ('unused' if expected == 200 else 'locked')
+    assert create(shop, 'another').json()['coupon_id'] == coupon['id']

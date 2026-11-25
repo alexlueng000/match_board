@@ -10,21 +10,26 @@ from .commerce import OrderService
 
 
 def expire_orders(limit=100):
-    with main.Session() as db:
-        candidates = db.execute(select(Order.user_id, Order.order_no).where(
-            Order.status == 'pending', Order.expires_at <= now())
-            .order_by(Order.id).limit(limit)).all()
+    cutoff = now()
+    cursor = 0
     count = 0
-    for uid, number in candidates:
-        with main.Session.begin() as db:
-            order = OrderService.get_locked(db, uid, number)
-            if order.status == 'pending' and order.expires_at and order.expires_at <= now():
-                try:
-                    OrderService.cancel(db, uid, number, expired=True)
-                    count += 1
-                except HTTPException:
-                    # Provider uncertainty keeps coupon locked and order pending.
-                    db.rollback()
+    while True:
+        with main.Session() as db:
+            candidates = db.execute(select(Order.id, Order.user_id, Order.order_no).where(
+                Order.status == 'pending', Order.expires_at <= cutoff, Order.id > cursor)
+                .order_by(Order.id).limit(limit)).all()
+        if not candidates:
+            break
+        for cursor, uid, number in candidates:
+            try:
+                with main.Session.begin() as db:
+                    order = OrderService.get_locked(db, uid, number)
+                    if order.status == 'pending' and order.expires_at and order.expires_at <= cutoff:
+                        OrderService.cancel(db, uid, number, expired=True)
+                        count += 1
+            except HTTPException:
+                # Keep the order pending for the next pass and advance this pass.
+                continue
     return count
 
 

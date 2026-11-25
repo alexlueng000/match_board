@@ -73,7 +73,7 @@ class WechatPay:
         except (KeyError,ValueError,InvalidSignature,TypeError):
             raise HTTPException(400,'微信支付签名校验失败')
 
-    def call(self, method, path, payload=None):
+    def call(self, method, path, payload=None, *, allow_missing_order=False):
         self.require_configured()
         body=json.dumps(payload,ensure_ascii=False,separators=(',',':')).encode() if payload is not None else b''
         timestamp,nonce=str(int(time.time())),secrets.token_hex(16)
@@ -85,11 +85,21 @@ class WechatPay:
         except httpx.HTTPError:
             raise HTTPException(502,'微信支付网络异常，请查询原订单后重试')
         self.verify(response.headers,response.content)
+        if allow_missing_order and response.status_code == 404:
+            try:
+                error = response.json()
+            except ValueError:
+                error = None
+            if isinstance(error, dict) and error.get('code') == 'ORDER_NOT_EXIST':
+                return None
         if response.status_code>=400:
             # Do not expose provider bodies, merchant identifiers or signed requests.
             raise HTTPException(502,'微信支付处理未完成，请查询原订单后重试')
         try:
-            return response.json() if response.content else {}
+            result = response.json() if response.content else {}
+            if not isinstance(result, dict):
+                raise ValueError('Expected a JSON object')
+            return result
         except ValueError:
             raise HTTPException(502,'微信支付响应格式异常')
 
@@ -114,7 +124,7 @@ class WechatPay:
         return dict(timeStamp=timestamp,nonceStr=nonce,package=package,signType='RSA',paySign=sign)
 
     def query(self, number):
-        return self.call('GET','/v3/pay/transactions/out-trade-no/'+quote(number,safe='')+'?mchid='+quote(self.config.wechat_mch_id,safe=''))
+        return self.call('GET','/v3/pay/transactions/out-trade-no/'+quote(number,safe='')+'?mchid='+quote(self.config.wechat_mch_id,safe=''), allow_missing_order=True)
 
     def close(self, number):
         return self.call('POST','/v3/pay/transactions/out-trade-no/'+quote(number,safe='')+'/close',{'mchid':self.config.wechat_mch_id})

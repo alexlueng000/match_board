@@ -3,7 +3,7 @@ from datetime import timedelta
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StrictInt
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, case
 from sqlalchemy.exc import IntegrityError
 from .db import User, UserCoupon, TicketProduct, RechargePlan, Order, Ticket, now
 from .wechat_pay import WechatPay
@@ -25,6 +25,20 @@ def lock_member(db, uid):
 
 
 class CouponService:
+    @staticmethod
+    def status_expression(at):
+        return case(
+            ((UserCoupon.status == 'unused') & (UserCoupon.expired_at <= at), 'expired'),
+            else_=UserCoupon.status,
+        )
+
+    @staticmethod
+    def serialize(coupon, at):
+        data = record(coupon)
+        if coupon.status == 'unused' and coupon.expired_at and coupon.expired_at <= at:
+            data['status'] = 'expired'
+        return data
+
     @staticmethod
     def available(db, uid, event):
         return db.scalars(select(UserCoupon).where(UserCoupon.user_id == uid,
@@ -125,14 +139,19 @@ class OrderService:
             provider = WechatPay()
             provider.require_configured()
             remote = provider.query(order.order_no)
-            if remote.get('mchid') != provider.config.wechat_mch_id or remote.get('appid') != provider.config.wechat_app_id or remote.get('out_trade_no') != order.order_no:
-                raise HTTPException(502, '微信查单身份不匹配')
-            if remote.get('trade_state') == 'SUCCESS':
-                raise HTTPException(409, '微信已支付，正在等待支付通知，请刷新订单')
-            if remote.get('trade_state') not in {'NOTPAY','USERPAYING','CLOSED'}:
-                raise HTTPException(409, '微信订单状态暂不允许关闭，请稍后重试')
-            if remote.get('trade_state') != 'CLOSED':
-                provider.close(order.order_no)
+            if remote is None:
+                # A client can receive payment parameters only after prepay_id is committed.
+                if order.prepay_id:
+                    raise HTTPException(409, '本地已有微信预支付记录，请稍后重试查单')
+            else:
+                if remote.get('mchid') != provider.config.wechat_mch_id or remote.get('appid') != provider.config.wechat_app_id or remote.get('out_trade_no') != order.order_no:
+                    raise HTTPException(502, '微信查单身份不匹配')
+                if remote.get('trade_state') == 'SUCCESS':
+                    raise HTTPException(409, '微信已支付，正在等待支付通知，请刷新订单')
+                if remote.get('trade_state') not in {'NOTPAY','USERPAYING','CLOSED'}:
+                    raise HTTPException(409, '微信订单状态暂不允许关闭，请稍后重试')
+                if remote.get('trade_state') != 'CLOSED':
+                    provider.close(order.order_no)
         OrderService.transition(order, target)
         OrderService.release_coupon(db, order)
         db.flush()
@@ -200,7 +219,8 @@ def product_quote(pid: int, db=Depends(session), user=Depends(player)):
 
 @router.get('/mini/coupons')
 def member_coupons(db=Depends(session), user=Depends(player)):
-    return [record(c) for c in db.scalars(select(UserCoupon).where(UserCoupon.user_id == user.id).order_by(UserCoupon.id.desc())).all()]
+    at = now()
+    return [CouponService.serialize(c, at) for c in db.scalars(select(UserCoupon).where(UserCoupon.user_id == user.id).order_by(UserCoupon.id.desc())).all()]
 
 
 class IssueCoupon(BaseModel):
@@ -223,7 +243,7 @@ def issue_coupon(body: IssueCoupon, db=Depends(session), a=Depends(admin)):
     if previous:
         if previous.user_id != body.user_id or previous.coupon_type != body.coupon_type or previous.remark != body.reason.strip():
             raise HTTPException(409, '重复发放参数不一致')
-        return record(previous)
+        return CouponService.serialize(previous, now())
     name,event,price = COUPON_RULES[body.coupon_type]
     coupon = UserCoupon(user_id=body.user_id,coupon_type=body.coupon_type,name=name,applicable_event_type=event,
         fixed_pay_price=price,source_type='manual',source_id=source,issued_by=a.id,remark=body.reason.strip())
@@ -248,7 +268,7 @@ def cancel_coupon(cid: int, body: CancelCoupon, db=Depends(session), a=Depends(a
     coupon = db.scalar(select(UserCoupon).where(UserCoupon.id == cid).with_for_update().execution_options(populate_existing=True))
     if not body.reason.strip():
         raise HTTPException(422, '请填写撤销原因')
-    if coupon.status != 'unused':
+    if CouponService.serialize(coupon, now())['status'] != 'unused':
         raise HTTPException(409, '仅能撤销未使用且未锁定的优惠券')
     coupon.status,coupon.cancelled_at,coupon.cancelled_by,coupon.cancellation_reason = 'cancelled',now(),a.id,body.reason.strip()
     db.commit()

@@ -101,3 +101,38 @@ def test_order_ownership_server_pricing_and_no_fake_wechat_payment(shop,monkeypa
     assert c.get('/mini/orders/'+order['order_no'],headers=other).status_code==404
     assert c.post('/mini/orders/'+order['order_no']+'/balance-pay',headers=other).status_code==404
     assert c.post('/commerce/coupons',headers=h,json=dict(user_id=uid,coupon_type='REGULAR_50_OFF',reason='越权',request_id='evil')).status_code==401
+
+
+def test_expiry_scan_progresses_past_blocked_page(shop, monkeypatch):
+    from app.commerce_jobs import expire_orders
+    c, headers, _, _, _ = shop
+    first, second = [create(shop, key).json() for key in ('first', 'second')]
+    with main.Session.begin() as db:
+        for order in db.scalars(select(Order)):
+            order.expires_at = now() - timedelta(seconds=1)
+    original = OrderService.cancel
+    def uncertain(db, uid, number, expired=False):
+        if number == first['order_no']:
+            raise HTTPException(502, '渠道状态待确认')
+        return original(db, uid, number, expired)
+    monkeypatch.setattr(OrderService, 'cancel', uncertain)
+    assert expire_orders(limit=1) == 1
+    states = [c.get('/mini/orders/'+o['order_no'], headers=headers).json()['status'] for o in (first, second)]
+    assert states == ['pending', 'expired']
+    monkeypatch.setattr(OrderService, 'cancel', original)
+    assert expire_orders(limit=1) == 1
+
+
+def test_expired_coupon_agrees_across_member_admin_and_checkout(shop):
+    c, headers, _, pid, _ = shop
+    coupon = issue(shop, 'REGULAR_50_OFF', 'expired')
+    valid = issue(shop, 'REGULAR_60_OFF', 'valid')
+    with main.Session.begin() as db:
+        db.get(UserCoupon, coupon['id']).expired_at = now() - timedelta(seconds=1)
+    rows = c.get('/mini/coupons', headers=headers).json()
+    assert {r['id']:r['status'] for r in rows} == {coupon['id']:'expired', valid['id']:'unused'}
+    for status, expected in [('expired', coupon), ('unused', valid)]:
+        items = c.get('/commerce/coupons', params={'status':status}).json()['items']
+        assert [(r['id'], r['status']) for r in items] == [(expected['id'], status)]
+    assert c.get(f'/mini/products/{pid}/quote', headers=headers).json()['coupon_id'] == valid['id']
+    assert c.post(f"/commerce/coupons/{coupon['id']}/cancel", json={'reason':'撤销'}).status_code == 409

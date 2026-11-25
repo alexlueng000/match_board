@@ -1,9 +1,9 @@
 """Read-only commerce audit plus coupon administration; V1 routes stay unchanged."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
-from .db import Order, Ticket, UserCoupon, User, Refund
+from .db import Order, Ticket, UserCoupon, User, Refund, now
 from .main import session, admin
-from .commerce import record, order_json
+from .commerce import record, order_json, CouponService
 from .tickets import ticket_json, filter_ticket_status
 
 router=APIRouter(prefix='/commerce',tags=['交易管理'])
@@ -45,9 +45,10 @@ def tickets(status: str = '',user_id: int | None = Query(None,ge=1),before: int 
 def coupons(status: str = '',user_id: int | None = Query(None,ge=1),before: int | None = Query(None,ge=1),db=Depends(session),a=Depends(admin)):
     if status not in {'','unused','locked','used','expired','cancelled'}:raise HTTPException(422,'优惠券筛选条件无效')
     query=select(UserCoupon)
-    if status:query=query.where(UserCoupon.status==status)
+    at = now()
+    if status:query=query.where(CouponService.status_expression(at)==status)
     if user_id:query=query.where(UserCoupon.user_id==user_id)
-    return page(db,UserCoupon,query,before,lambda db,c:record(c))
+    return page(db,UserCoupon,query,before,lambda db,c:CouponService.serialize(c, at))
 
 
 @router.get('/refunds')
