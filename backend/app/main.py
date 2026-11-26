@@ -148,7 +148,8 @@ def month(body: Month, db=Depends(session), a=Depends(admin)):
     return {"current_month": body.month}
 
 
-def rankings(db, month=None):
+def rankings(db, month=None, *, include_staff_note=False):
+    note_columns = [User.staff_note] if include_staff_note else []
     monthly = func.coalesce(
         func.sum(case((PointLog.month_key == month, PointLog.points_change), else_=0)),
         0,
@@ -161,11 +162,12 @@ def rankings(db, month=None):
                 User.member_code,
                 User.nickname,
                 User.avatar_url,
+                *note_columns,
                 monthly.label("monthly_score"),
                 total.label("total_score"),
             )
             .outerjoin(PointLog, PointLog.user_id == User.id)
-            .group_by(User.id, User.member_code, User.nickname, User.avatar_url)
+            .group_by(User.id, User.member_code, User.nickname, User.avatar_url, *note_columns)
         )
         .mappings()
         .all()
@@ -196,8 +198,8 @@ def rankings(db, month=None):
 def users(q: str = "", db=Depends(session), a=Depends(admin)):
     return [
         r
-        for r in rankings(db, current_month(db))
-        if q.lower() in (r["nickname"] + " " + r["member_code"]).lower()
+        for r in rankings(db, current_month(db), include_staff_note=True)
+        if q.strip().casefold() in " ".join((r["nickname"], r["member_code"], r["staff_note"] or "")).casefold()
     ]
 
 
@@ -220,6 +222,20 @@ def create_user(body: NewUser, db=Depends(session), a=Depends(admin)):
 def require_user(db, uid):
     if not db.get(User, uid):
         raise HTTPException(404, "用户不存在")
+
+
+class PlayerNote(BaseModel):
+    note: str = Field(max_length=200)
+
+
+@app.post("/users/{uid}/note")
+def save_player_note(uid: int, body: PlayerNote, db=Depends(session), a=Depends(admin)):
+    user = db.get(User, uid)
+    if user is None:
+        raise HTTPException(404, "用户不存在")
+    user.staff_note = body.note.strip() or None
+    db.commit()
+    return {"staff_note": user.staff_note}
 
 
 @app.get("/users/{uid}")
@@ -245,7 +261,7 @@ def detail(uid: int, db=Depends(session), a=Depends(admin)):
         record["total_score_after"] = total_balance
         records.append(record)
     return {
-        "user": {**next(r for r in rankings(db, current_month(db)) if r["id"] == uid), **wallet(db, uid), "is_admin": bool(db.get(User, uid).admin_id), "has_wechat": bool(db.get(User, uid).openid)},
+        "user": {**next(r for r in rankings(db, current_month(db)) if r["id"] == uid), **wallet(db, uid), "staff_note": db.get(User, uid).staff_note, "is_admin": bool(db.get(User, uid).admin_id), "has_wechat": bool(db.get(User, uid).openid)},
         "exchanges": history(db, uid),
         "points": records[::-1],
         "rewards": db.scalars(
@@ -490,8 +506,11 @@ def competition(body: CompetitionInput, db=Depends(session), a=Depends(admin)):
 
 
 @app.get("/competitions")
-def competitions(db=Depends(session), a=Depends(admin)):
-    return db.scalars(select(Competition).order_by(Competition.id.desc())).all()
+def competitions(match_date: date | None = None, db=Depends(session), a=Depends(admin)):
+    query = select(Competition)
+    if match_date is not None:
+        query = query.where(Competition.date == match_date)
+    return db.scalars(query.order_by(Competition.id.desc())).all()
 
 
 @app.get("/rankings")

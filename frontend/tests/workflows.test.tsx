@@ -181,3 +181,19 @@ test('新增玩家使用页面弹窗，取消不提交并校验昵称',async()=>
   expect(players.at(-1)?.nickname).toBe('新玩家');
   expect(promptSpy).not.toHaveBeenCalled();
 });
+
+test('赛事查询按比赛日期请求，清除日期恢复全部赛事',async()=>{
+  sessionStorage.setItem('nuts_token','test-token');
+  const user=userEvent.setup();render(<Page/>);
+  await user.click(await screen.findByRole('button',{name:'赛事记分'}));
+  const date=await screen.findByLabelText('查询比赛日期');
+  const {fireEvent}=await import('@testing-library/react');
+  fireEvent.change(date,{target:{value:'2026-10-01'}});
+  await waitFor(()=>expect(fetchMock.mock.calls.some(([url])=>url.endsWith('/competitions?match_date=2026-10-01'))).toBe(true));
+  await screen.findByText('该日期暂无赛事');
+  const before=fetchMock.mock.calls.filter(([url])=>url.endsWith('/competitions')).length;
+  await user.click(screen.getByRole('button',{name:'查看全部赛事'}));
+  await waitFor(()=>expect(fetchMock.mock.calls.filter(([url])=>url.endsWith('/competitions')).length).toBeGreaterThan(before));
+  expect((date as HTMLInputElement).value).toBe('');
+  await screen.findByText('暂无赛事');
+});

@@ -1317,3 +1317,32 @@ def test_special_award_validates_input_and_permissions(client):
     assert client.post("/special-awards", json={**body, "user_id": 999999}).status_code == 404
     assert client.post("/special-awards", json=body, headers={"Authorization": ""}).status_code in (401, 403)
     assert client.get("/rewards").json() == []
+
+
+def test_competitions_filter_by_match_date(client):
+    ids = players(client)
+    created = []
+    for index, day in enumerate(["2026-10-01", "2026-10-02", "2026-10-01"]):
+        response = client.post("/competitions", json={
+            "request_id": f"date-filter-{index}", "type": "regular", "date": day,
+            "champion": ids[0], "second": ids[1], "third": ids[2],
+        })
+        assert response.status_code == 200
+        created.append(response.json()["id"])
+    rows = client.get("/competitions?match_date=2026-10-01").json()
+    assert [row["id"] for row in rows] == [created[2], created[0]]
+    assert all(row["date"] == "2026-10-01" for row in rows)
+    assert len(client.get("/competitions").json()) == 3
+    assert client.get("/competitions?match_date=2026-09-30").json() == []
+    assert client.get("/competitions?match_date=invalid").status_code == 422
+
+
+def test_staff_note_search_and_privacy(client):
+    uid = players(client)[0]
+    path = f"/users/{uid}/note"
+    assert client.post(path, json={"note": "  阿杰  "}).status_code == 200
+    assert client.get(f"/users/{uid}").json()["user"]["staff_note"] == "阿杰"
+    assert [r["id"] for r in client.get("/users", params={"q": "阿杰"}).json()] == [uid]
+    assert all("staff_note" not in r for r in client.get("/rankings").json())
+    assert client.post(path, json={"note": ""}).status_code == 200
+    assert client.get("/users", params={"q": "阿杰"}).json() == []

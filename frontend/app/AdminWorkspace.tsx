@@ -33,6 +33,12 @@ const nav = [
   ["redeem", "到店核销", ScanLine],
   ["settings", "月赛设置", Settings],
 ] as const;
+const playerSearchFields = [
+  ["nickname", "昵称"],
+  ["member_code", "会员 ID"],
+  ["staff_note", "玩家备注"],
+] as const;
+const emptyPlayerFilters = {nickname: "", member_code: "", staff_note: ""};
 const statuses: Row = {
   pending: "待核销",
   redeemed: "已核销",
@@ -54,7 +60,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
-    [query, setQuery] = useState(""),
+    [playerFilters, setPlayerFilters] = useState(emptyPlayerFilters),
     [scope, setScope] = useState("monthly"),
     [status, setStatus] = useState(""),
     [detail, setDetail] = useState<Row | null>(null),
@@ -62,6 +68,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
     [eventDetail, setEventDetail] = useState<Row | null>(null),
     [rewardDetail, setRewardDetail] = useState<Row | null>(null),
     [eventType, setEventType] = useState("regular");
+  const [competitionDate, setCompetitionDate] = useState("");
   const loadSequence = useRef(0);
   const adjustmentSubmitting = useRef(false);
   const [creatingPlayer, setCreatingPlayer] = useState(false);
@@ -106,10 +113,8 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
     setError("");
     try {
       const path =
-        tab === "users"
-          ? "/users?q=" + encodeURIComponent(query)
-          : tab === "competitions"
-            ? "/competitions"
+        tab === "competitions"
+            ? "/competitions" + (competitionDate ? "?match_date=" + encodeURIComponent(competitionDate) : "")
             : tab === "rankings"
               ? "/rankings?scope=" + scope
               : tab === "rewards"
@@ -132,7 +137,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
     } catch (e) {
       if (sequence === loadSequence.current) setError((e as Error).message);
     }
-  }, [token, tab, query, scope, status, api]);
+  }, [token, tab, scope, status, competitionDate, api]);
   useEffect(() => {
     setData([]);
     const id = setTimeout(load, 200);
@@ -179,6 +184,11 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
       setBusy(false);
     }
   }
+  const filteredPlayers = tab === "users" ? players.filter(player =>
+    playerSearchFields.every(([field]) =>
+      String(player[field] ?? "").toLowerCase().includes(playerFilters[field].trim().toLowerCase())
+    )
+  ) : [];
   const selectPlayer = (name: string, label: string, required = true) => (
     <PlayerSelect name={name} label={label} required={required} players={players as {id:number; nickname:string; member_code:string}[]} />
   );
@@ -313,7 +323,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
               onClick={() => {
                 if (sessionId) { window.location.assign("/?tab=" + id); return; }
                 setTab(id);
-                setQuery("");
+                setPlayerFilters(emptyPlayerFilters);
                 setStatus("");
                 setDetail(null);
                 setNotice("");
@@ -477,15 +487,15 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
           )}
           {tab === "users" && (
             <>
-              <div className="toolbar">
-                <div className="search">
-                  <Search size={17} />
-                  <input
-                    placeholder="搜索昵称或会员 ID"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
+              <div className="toolbar player-toolbar">
+                {playerSearchFields.map(([field, label]) => (
+                  <div className="search" key={field}>
+                    <Search size={17} aria-hidden="true" />
+                    <input type="search" aria-label={label} placeholder={`搜索${label}`}
+                      value={playerFilters[field]}
+                      onChange={event => setPlayerFilters({...playerFilters, [field]: event.target.value})} />
+                  </div>
+                ))}
                 <button
                   onClick={() => {
                     setCreatingPlayer(true);
@@ -509,9 +519,9 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.map((p) => (
+                      {filteredPlayers.map((p) => (
                         <tr key={p.id}>
-                          <td><span className="member-profile">{p.avatar_url && <img className="member-avatar" src={apiBase + p.avatar_url} alt="" />}{p.nickname}</span></td>
+                          <td><span className="member-profile">{p.avatar_url && <img className="member-avatar" src={apiBase + p.avatar_url} alt="" />}{p.nickname}</span>{p.staff_note && <small>{p.staff_note}</small>}</td>
                           <td>{p.member_code}</td>
                           <td>{p.monthly_score}</td>
                           <td>{p.total_score}</td>
@@ -534,7 +544,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                       ))}
                     </tbody>
                   </table>
-                  {!data.length && <div className="empty">未找到玩家</div>}
+                  {!filteredPlayers.length && <div className="empty">未找到玩家</div>}
                 </div>
               </section>
             </>
@@ -624,7 +634,14 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
               </section>
               <section className="card">
                 <div className="card-heading">
-                  <h2>最近赛事</h2>
+                  <h2>赛事查询</h2>
+                </div>
+                <div className="toolbar">
+                  <label>
+                    查询比赛日期
+                    <input type="date" value={competitionDate} onChange={e => setCompetitionDate(e.target.value)} />
+                  </label>
+                  <button type="button" className="button-ghost" onClick={() => setCompetitionDate("")} disabled={!competitionDate}>查看全部赛事</button>
                 </div>
                 <div className="table-wrap">
                   <table>
@@ -666,7 +683,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                       ))}
                     </tbody>
                   </table>
-                  {!data.length && <div className="empty">暂无赛事</div>}
+                  {!data.length && <div className="empty">{competitionDate ? "该日期暂无赛事" : "暂无赛事"}</div>}
                 </div>
               </section>
             </>
@@ -906,6 +923,16 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                   {detail.user.member_code} · 本月 {detail.user.monthly_score}{" "}
                   分 · 累计 {detail.user.total_score} 分
                 </p>
+                <form key={detail.user.id} onSubmit={async (event) => {
+                  event.preventDefault();
+                  const note = String(new FormData(event.currentTarget).get("note") ?? "");
+                  await action(`/users/${detail.user.id}/note`, {note}, "玩家备注已保存");
+                }}>
+                  <label>玩家备注（仅店员可见）
+                    <input name="note" maxLength={200} defaultValue={detail.user.staff_note ?? ""} placeholder="例如：店内常用称呼" />
+                  </label>
+                  <button disabled={busy}>保存备注</button>
+                </form>
                 <MemberAdminAccess key={detail.user.id} member={detail.user} disabled={busy} api={api} onSaved={async () => setDetail(await api("/users/" + detail.user.id))}/>
                 <ManualRewardForm key={detail.user.id} types={types} disabled={busy} onIssue={async (body) => {
                   setBusy(true);
