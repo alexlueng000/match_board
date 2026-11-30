@@ -65,7 +65,7 @@ MySQL 使用持久化卷。不要执行 `docker compose down -v`，它会删除�
 
 微信开发者工具导入项目根目录，使用 project.config.json 中的 AppID。页面包括首页、当日比赛、月榜/总榜、奖励中心、我的、登录和奖励详情；后台积分与奖励直接同步，只有管理员可以核销奖励。
 
-服务端 .env 配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET，再重启 API（Docker 方式重建 API 容器）；AppSecret 只放服务端。未配置时登录返回明确提示，不使用模拟微信身份。miniprogram/services/api.ts 根据微信环境选择接口：开发版使用 http://127.0.0.1:8000，供电脑微信开发者工具测试；体验版和正式版使用 https://nuts.fateinsight.site/api。电脑本地测试需在开发者工具中勾选不校验合法域名及 HTTPS 证书。手机真机连接本地服务时需改为电脑局域网 IP 并开放相应端口，手机上的 localhost 无法访问电脑。发布环境须在微信平台配置 request、uploadFile、downloadFile 合法域名及隐私声明。
+服务端 .env 配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET，再重启 API（Docker 方式重建 API 容器）；AppSecret 只放服务端。未配置时登录返回明确提示，不使用模拟微信身份。miniprogram/services/api.ts 根据微信环境选择接口：开发版使用 http://127.0.0.1:8000，供电脑微信开发者工具测试；体验版和正式版使用 https://nuts.sidecraftlab.com/api。电脑本地测试需在开发者工具中勾选不校验合法域名及 HTTPS 证书。手机真机连接本地服务时需改为电脑局域网 IP 并开放相应端口，手机上的 localhost 无法访问电脑。发布环境须在微信平台配置 request、uploadFile、downloadFile 合法域名及隐私声明。
 
 首次打开小程序进入会员注册页。用户阅读并同意说明后，通过微信 `chooseAvatar` 主动选择头像，通过 `input type="nickname"` 选择微信昵称或填写自定义昵称，再提交注册。不是静默读取微信资料。服务端校验微信身份后一并保存昵称、头像和同意时间，同一 OpenID 不会重复建档；已有会员可直接微信登录，历史会员缺少资料时补全。昵称和头像可在“我的”页修改，后台玩家列表和详情展示头像。
 
@@ -224,7 +224,7 @@ Phase 1 本机验证结果：V2 新增 5 项测试及旧兑换迁移测试共 6 
 - `POST /commerce/tickets/lookup`、`POST /commerce/tickets/redeem`：JSON 中传 token，避免将核销 token 放入查询 URL；查询不自动核销。
 - `GET /commerce/refunds`：退款结构与当前关闭状态；`POST /commerce/orders/{order_no}/refund` 为预留接口，当前返回 501，不执行未经确认规则的退款。
 
-支付回调 `POST /payment/wechat/notify` 不使用会员令牌，必须通过微信验签、解密与订单校验；处理成功返回 204。现有 Next `/api` 反向代理会转发到后端，因此对外回调地址可为 **`https://你的域名/api/payment/wechat/notify`**。直连后端网关时按实际前缀配置，避免重复 `/api`。
+支付回调 `POST /payment/wechat/notify` 不使用会员令牌，必须通过微信验签、解密与订单校验；处理成功返回 204。现有 Next `/api` 反向代理会转发到后端，因此对外回调地址可为 **`https://nuts.sidecraftlab.com/api/payment/wechat/notify`**。直连后端网关时按实际前缀配置，避免重复 `/api`。
 
 ### 资金、订单与兼容约定
 
@@ -259,7 +259,7 @@ WECHAT_MCH_ID=商户号
 WECHAT_MCH_SERIAL_NO=商户API证书序列号
 WECHAT_PRIVATE_KEY_PATH=/run/wechat-pay/merchant.pem
 WECHAT_API_V3_KEY=32字节APIv3密钥
-WECHAT_PAY_NOTIFY_URL=https://你的域名/api/payment/wechat/notify
+WECHAT_PAY_NOTIFY_URL=https://nuts.sidecraftlab.com/api/payment/wechat/notify
 WECHAT_PAY_PUBLIC_KEY_ID=商户平台下载公钥对应的PUB_KEY_ID
 WECHAT_PAY_PUBLIC_KEY_PATH=/run/wechat-pay/wechat-public.pem
 ```

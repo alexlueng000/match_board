@@ -1,4 +1,4 @@
-const ONLINE_API_BASE = 'https://nuts.fateinsight.site/api';
+const ONLINE_API_BASE = 'https://nuts.sidecraftlab.com/api';
 // Develop builds in WeChat DevTools use the local API; trial/release stay online.
 export const API_BASE = wx.getAccountInfoSync().miniProgram.envVersion === 'develop'
  ? 'http://127.0.0.1:8000'
