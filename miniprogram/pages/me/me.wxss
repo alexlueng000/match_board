@@ -1,3 +1,17 @@
 /* Keep the native avatar button square instead of using its default width. */
 button.avatar-button{width:100rpx!important;min-width:100rpx;max-width:100rpx;height:100rpx;min-height:100rpx;max-height:100rpx;flex:0 0 100rpx;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:50%;padding:0;margin:0;line-height:normal;overflow:hidden}
 .avatar-image{display:block;width:100%;height:100%;border-radius:50%}
+.unused-tickets{margin-top:28rpx;padding-top:24rpx;border-top:1rpx solid #443920}
+.unused-heading{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin-bottom:16rpx;font-size:27rpx;font-weight:600;color:#f0d49a}
+.unused-heading .more{font-size:23rpx}
+button.unused-ticket{width:100%;display:flex;align-items:center;justify-content:space-between;gap:20rpx;text-align:left;background:#211c12;border:1rpx solid #695431;border-radius:14rpx;margin-top:12rpx;padding:22rpx;line-height:1.5;color:#f1e6d0}
+.unused-ticket-info{flex:1;min-width:0}.unused-ticket-name{font-size:26rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.unused-ticket-hint{font-size:22rpx;color:#aa9a7c;margin-top:5rpx}.unused-ticket-action{flex-shrink:0;font-size:24rpx;color:#e0bd7b}
+.unused-empty{font-size:24rpx;color:#a99b83;padding:12rpx 0}
+.profile-info{flex:1;min-width:0}.profile-info .nickname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.edit-profile{flex-shrink:0;background:transparent;color:#d7b67a;font-size:23rpx;padding:16rpx 0;line-height:1.5}
+.profile-mask{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:32rpx}
+.profile-sheet{width:100%;max-width:650rpx;padding:32rpx;background:#151410;border:1rpx solid #695431;border-radius:28rpx;box-shadow:0 20rpx 80rpx #0008}
+.sheet-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28rpx}.sheet-title{font-size:34rpx;font-weight:600;color:#f0d49a}
+button.sheet-close{background:transparent;color:#a99b83;font-size:25rpx;padding:8rpx 0;line-height:1.5}
+.sheet-avatar{display:flex;flex-direction:column;align-items:center;gap:16rpx;margin-bottom:32rpx}
+button.logout-button{background:transparent;color:#a99b83;font-size:25rpx;margin:24rpx auto 0;padding:12rpx 24rpx;line-height:1.5}

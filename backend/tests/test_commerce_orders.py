@@ -51,6 +51,40 @@ def test_coupon_quote_lock_cancel_and_best_fixed_price(shop):
     assert c.get(f'/mini/products/{gid}/quote',headers=h).json()['pay_amount']==3900
 
 
+def test_reward_coupon_shared_lifecycle(shop):
+    from app.db import Reward
+    c,h,uid,pid,gid=shop
+    with main.Session.begin() as db:
+        reward=Reward(user_id=uid,reward_type='REGULAR_50_OFF',reward_name='五折门票',redeem_code='BRIDGE0001',status='pending')
+        db.add(reward);db.flush();rid=reward.id
+    first=c.get('/mini/coupons',headers=h).json()
+    assert len(first)==1 and first[0]['legacy_reward_id']==rid
+    assert c.get('/mini/coupons',headers=h).json()[0]['id']==first[0]['id']
+    order=create(shop,'bridge').json()
+    assert order['pay_amount']==2500
+    assert c.post(f'/rewards/{rid}/redeem').status_code==409
+    assert c.post('/rewards/redeem-batch',json={'user_id':uid,'reward_ids':[rid]}).status_code==409
+    assert c.post(f'/rewards/{rid}/cancel',json={'reason':'撤销'}).status_code==409
+    assert c.post('/mini/orders/'+order['order_no']+'/cancel',headers=h).status_code==200
+    assert c.post(f'/rewards/{rid}/redeem').status_code==200
+    assert c.get('/mini/coupons',headers=h).json()[0]['status']=='used'
+    assert c.get(f'/mini/products/{pid}/quote',headers=h).json()['pay_amount']==3680
+
+
+def test_reward_consumed_by_online_payment(shop):
+    from app.db import Reward
+    c,h,uid,pid,gid=shop
+    with main.Session.begin() as db:
+        reward=Reward(user_id=uid,reward_type='REGULAR_50_OFF',reward_name='五折门票',redeem_code='BRIDGE0002',status='pending')
+        db.add(reward);db.flush();rid=reward.id
+    c.post(f'/users/{uid}/wallet/adjust',json=dict(cash_change=3000,bonus_change=0,reason='测试',request_id='bridge-seed'))
+    order=create(shop,'bridge-pay').json()
+    assert c.post('/mini/orders/'+order['order_no']+'/balance-pay',headers=h).status_code==200
+    with main.Session() as db:
+        assert db.get(Reward,rid).status=='redeemed'
+    assert c.post(f'/rewards/{rid}/redeem').status_code==409
+
+
 def test_balance_payment_is_atomic_and_idempotent(shop,monkeypatch):
     c,h,uid,pid,gid=shop
     coupon=issue(shop,'REGULAR_50_OFF','c1')

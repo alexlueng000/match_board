@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select, or_, case
 from sqlalchemy.exc import IntegrityError
-from .db import User, UserCoupon, TicketProduct, RechargePlan, Order, Ticket, now
+from .db import User, Reward, UserCoupon, TicketProduct, RechargePlan, Order, Ticket, now
 from .wechat_pay import WechatPay
 from .wallets import WalletService
 from .main import session, admin
@@ -25,6 +25,20 @@ def lock_member(db, uid):
 
 
 class CouponService:
+    @staticmethod
+    def import_rewards(db, uid):
+        lock_member(db, uid)
+        rewards = db.scalars(select(Reward).where(Reward.user_id == uid, Reward.status == 'pending', Reward.reward_type.in_(COUPON_RULES)).order_by(Reward.id).with_for_update()).all()
+        for reward in rewards:
+            if db.scalar(select(UserCoupon.id).where(UserCoupon.legacy_reward_id == reward.id)):
+                continue
+            name, event, price = COUPON_RULES[reward.reward_type]
+            db.add(UserCoupon(user_id=uid, coupon_type=reward.reward_type, name=name,
+                applicable_event_type=event, fixed_pay_price=price, source_type='reward',
+                source_id=str(reward.id), legacy_reward_id=reward.id, issued_at=reward.issued_at,
+                remark='赛事奖励兑换优惠'))
+        db.flush()
+
     @staticmethod
     def status_expression(at):
         return case(
@@ -48,6 +62,7 @@ class CouponService:
 
     @staticmethod
     def quote(db, uid, product_id):
+        CouponService.import_rewards(db, uid)
         product = db.scalar(select(TicketProduct).where(TicketProduct.id == product_id).with_for_update().execution_options(populate_existing=True))
         if not product or product.status != 'active':
             raise HTTPException(404, '商品不存在或已停用')
@@ -193,6 +208,11 @@ class OrderService:
             if not coupon or coupon.user_id != order.user_id or coupon.status != 'locked':
                 raise HTTPException(409, '优惠券状态异常，本次交易已回滚')
             coupon.status, coupon.used_at = 'used', now()
+            if coupon.legacy_reward_id:
+                reward = db.get(Reward, coupon.legacy_reward_id)
+                if not reward or reward.status != 'pending':
+                    raise HTTPException(409, '关联奖励已使用或撤销')
+                reward.status, reward.redeemed_at = 'redeemed', now()
         product = db.get(TicketProduct, order.product_id)
         db.add(Ticket(user_id=order.user_id, order_id=order.id, product_id=order.product_id, event_type=product.event_type))
         OrderService.transition(order, 'paid')
@@ -214,11 +234,15 @@ def products(db=Depends(session), user=Depends(player)):
 
 @router.get('/mini/products/{pid}/quote')
 def product_quote(pid: int, db=Depends(session), user=Depends(player)):
-    return CouponService.quote(db, user.id, pid)
+    result = CouponService.quote(db, user.id, pid)
+    db.commit()
+    return result
 
 
 @router.get('/mini/coupons')
 def member_coupons(db=Depends(session), user=Depends(player)):
+    CouponService.import_rewards(db, user.id)
+    db.commit()
     at = now()
     return [CouponService.serialize(c, at) for c in db.scalars(select(UserCoupon).where(UserCoupon.user_id == user.id).order_by(UserCoupon.id.desc())).all()]
 
@@ -270,6 +294,10 @@ def cancel_coupon(cid: int, body: CancelCoupon, db=Depends(session), a=Depends(a
         raise HTTPException(422, '请填写撤销原因')
     if CouponService.serialize(coupon, now())['status'] != 'unused':
         raise HTTPException(409, '仅能撤销未使用且未锁定的优惠券')
+    if coupon.legacy_reward_id:
+        from .main import cancel, Reason
+        cancel(coupon.legacy_reward_id, Reason(reason=body.reason), db, a)
+        return record(coupon)
     coupon.status,coupon.cancelled_at,coupon.cancelled_by,coupon.cancellation_reason = 'cancelled',now(),a.id,body.reason.strip()
     db.commit()
     return record(coupon)

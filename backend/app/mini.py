@@ -202,6 +202,7 @@ def reward_json(reward):
     return {
         "id": reward.id,
         "reward_name": reward.reward_name,
+        "online_coupon": reward.reward_type in {'REGULAR_50_OFF', 'REGULAR_60_OFF', 'GTO_50_OFF'},
         "status": reward.status,
         "issued_at": reward.issued_at,
         "redeemed_at": reward.redeemed_at,

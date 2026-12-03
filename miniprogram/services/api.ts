@@ -8,7 +8,7 @@ export const REWARDS_BACKGROUND = API_BASE + '/assets/mini/rewards.png';
 export interface Member {is_admin?:boolean;nickname:string;avatar_url:string|null;profile_complete:boolean;member_code:string;monthly_score:number;total_score:number;monthly_rank:number;total_rank:number;current_month:string}
 export interface Rank {nickname:string;member_code:string;rank:number;score:number;avatar_url?:string|null;avatarUrl?:string}
 export interface Board {current_month:string;rows:Rank[]}
-export interface Reward {qr_matrix?:boolean[][];id:number;reward_name:string;status:string;issued_at:string;redeemed_at:string|null;redeemedLabel?:string;competition_id:number|null;redeem_code:string|null;source_label?:string;member_code?:string;statusLabel?:string;dateLabel?:string}
+export interface Reward {online_coupon?:boolean;qr_matrix?:boolean[][];id:number;reward_name:string;status:string;issued_at:string;redeemed_at:string|null;redeemedLabel?:string;competition_id:number|null;redeem_code:string|null;source_label?:string;member_code?:string;statusLabel?:string;dateLabel?:string}
 export function loggedIn():boolean{return Boolean(wx.getStorageSync('player_token'))}
 export class RequestError extends Error {constructor(message:string,public statusCode:number){super(message);this.name='RequestError'}}
 export function request<T>(path:string,method:'GET'|'POST'='GET',data?:object):Promise<T>{

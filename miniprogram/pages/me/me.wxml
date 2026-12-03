@@ -1,22 +1,27 @@
 <view class="page"><image class="background" src="{{background}}" mode="aspectFill"/><view class="content"><view class="brand-head"/><view class="title">我的竞技档案</view><view class="error" wx:if="{{error}}">{{error}}</view>
  <view class="card" wx:if="{{user}}">
   <view class="profile">
-   <button class="avatar avatar-button" open-type="chooseAvatar" bindchooseavatar="chooseAvatar" disabled="{{busy}}">
-    <image wx:if="{{avatarPath || avatarUrl}}" class="avatar-image" src="{{avatarPath || avatarUrl}}" mode="aspectFill"/>
+   <button class="avatar avatar-button" bindtap="openProfile" aria-label="编辑会员资料">
+    <image wx:if="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" mode="aspectFill"/>
     <text wx:else>{{user.nickname[0]}}</text>
    </button>
-   <view><view class="nickname">{{user.nickname}}</view><view class="member-code">会员 ID · {{user.member_code}}</view></view>
+   <view class="profile-info"><view class="nickname">{{user.nickname}}</view><view class="member-code">会员 ID · {{user.member_code}}</view></view>
+   <button class="edit-profile" bindtap="openProfile">编辑资料 ›</button>
   </view>
-  <view class="note">点击头像可以更换，填写昵称后保存资料。</view>
   <view class="stats"><view class="stat"><view class="stat-value">{{user.monthly_score}}</view><view class="stat-label">本月积分</view></view><view class="stat"><view class="stat-value">{{user.total_score}}</view><view class="stat-label">累计积分</view></view></view>
-  <view class="divider"/><view class="field-label">修改昵称</view>
-  <input type="nickname" value="{{nickname}}" maxlength="80" bindinput="nicknameInput" bindblur="nicknameInput" disabled="{{busy}}"/>
-  <button class="full" loading="{{busy}}" disabled="{{busy}}" bindtap="save">保存资料</button>
-  <button class="full button-ghost" bindtap="logout">退出登录</button>
  </view>
  <view class="card" wx:else><view class="empty">登录后查看你的会员档案</view><button class="full" bindtap="login">微信登录</button></view>
  <view class="card"><view class="card-heading">赛事与账户</view><block wx:if="{{user}}"><view class="stat-value">¥{{walletTotal}}</view><view class="muted">现金 ¥{{walletCash}} · 赠送 ¥{{walletBonus}}</view><view wx:if="{{walletError}}" class="note">余额暂不可用：{{walletError}}</view></block><button class="full" bindtap="goCommerce" data-tab="buy">赛事购票</button><button class="full button-ghost" bindtap="goCommerce" data-tab="recharge">我的余额 · 充值与流水</button><view class="row"><text class="more" bindtap="goCommerce" data-tab="coupons">我的优惠券 ›</text><text class="more" bindtap="goCommerce" data-tab="tickets">我的门票 ›</text><text class="more" bindtap="goCommerce" data-tab="orders">我的订单 ›</text></view></view>
- <view class="card" wx:if="{{showPaymentDemo}}"><view class="card-heading">赛事购票与会员充值</view><view class="muted">体验充值赠送、优惠券抵扣与门票核销</view><button class="full" bindtap="goPaymentDemo">支付 Demo · 免费体验</button></view>
+ <view wx:if="{{user}}" class="card">
+  <view class="unused-heading"><text>待使用门票</text><text class="more" bindtap="goCommerce" data-tab="tickets">查看全部 ›</text></view>
+  <view wx:if="{{ticketsLoading}}" class="unused-empty">正在加载门票…</view>
+  <view wx:elif="{{ticketsError}}" class="unused-empty" bindtap="loadTickets">门票加载失败，点击重试</view>
+  <block wx:else>
+   <view wx:if="{{unusedTickets.length}}" class="muted">{{unusedTickets.length}}{{ticketsMore ? '+' : ''}} 张门票可使用</view>
+   <block wx:for="{{unusedTickets}}" wx:key="id"><button wx:if="{{index < 3}}" class="unused-ticket" data-id="{{item.id}}" bindtap="openUnusedTicket"><view class="unused-ticket-info"><view class="unused-ticket-name">{{item.product_name}}</view><view class="unused-ticket-hint">待使用 · 到店出示</view></view><text class="unused-ticket-action">出示二维码 ›</text></button></block>
+   <view wx:if="{{!unusedTickets.length}}" class="unused-empty">暂无待使用门票</view>
+  </block>
+ </view>
  <view class="card"><button class="full button-ghost" bindtap="goStaff">门店管理 · 记分 / 核销</button></view>
  <view class="card"><view class="card-heading">参赛与奖励说明</view>
   <view class="note">管理员确认比赛名次后，积分和对应门票直接发放到获奖玩家账号，可在“奖励”中查看。</view>
@@ -27,3 +32,20 @@
   <view class="note">月积分按比赛月份归属，总积分累计保留。</view><view class="note">奖励到店出示详情中的二维码，由店员扫码确认使用。</view><view class="note">如积分或奖励有疑问，请提供会员 ID 联系店员。</view>
  </view>
 </view></view>
+<view wx:if="{{editingProfile}}" class="profile-mask" catchtap="closeProfile" catchtouchmove="stopTap">
+ <view class="profile-sheet" catchtap="stopTap">
+  <view class="sheet-header"><view class="sheet-title">编辑资料</view><button class="sheet-close" bindtap="closeProfile" disabled="{{busy}}">取消</button></view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="sheet-avatar">
+   <button class="avatar avatar-button" open-type="chooseAvatar" bindchooseavatar="chooseAvatar" disabled="{{busy}}">
+    <image wx:if="{{avatarPath || avatarUrl}}" class="avatar-image" src="{{avatarPath || avatarUrl}}" mode="aspectFill"/>
+    <text wx:else>{{user.nickname[0]}}</text>
+   </button>
+   <view class="muted">点击更换头像</view>
+  </view>
+  <view class="field-label">昵称</view>
+  <input type="nickname" value="{{nickname}}" maxlength="80" bindinput="nicknameInput" bindblur="nicknameInput" disabled="{{busy}}" adjust-position="{{true}}"/>
+  <button class="full" loading="{{busy}}" disabled="{{busy}}" bindtap="save">保存修改</button>
+  <button class="logout-button" disabled="{{busy}}" bindtap="logout">退出登录</button>
+ </view>
+</view>

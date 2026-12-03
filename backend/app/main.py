@@ -564,12 +564,26 @@ class BatchRedeem(BaseModel):
     reward_ids: list[int] = Field(min_length=1, max_length=100)
 
 
+def sync_reward_coupons(db, reward_ids, target, administrator, reason=''):
+    from .db import UserCoupon
+    coupons = db.scalars(select(UserCoupon).where(UserCoupon.legacy_reward_id.in_(reward_ids)).with_for_update().execution_options(populate_existing=True)).all()
+    for coupon in coupons:
+        if coupon.status != 'unused':
+            raise HTTPException(409, '奖励优惠券已用于订单，请先取消待支付订单或刷新状态')
+        coupon.status = target
+        if target == 'used':
+            coupon.used_at = now()
+        else:
+            coupon.cancelled_at, coupon.cancelled_by, coupon.cancellation_reason = now(), administrator, reason
+
+
 @app.post("/rewards/redeem-batch")
 def redeem_batch(body: BatchRedeem, db=Depends(session), a=Depends(admin)):
     if len(set(body.reward_ids)) != len(body.reward_ids):
         raise HTTPException(422, "请勿重复选择奖励")
     from .exchanges import lock_member
     lock_member(db, body.user_id)
+    sync_reward_coupons(db, body.reward_ids, 'used', a.id)
     changed = db.execute(update(Reward).where(Reward.id.in_(body.reward_ids), Reward.user_id == body.user_id, Reward.status == "pending")
         .values(status="redeemed", redeemed_at=now(), redeemed_by=a.id)).rowcount
     if changed != len(body.reward_ids):
@@ -581,6 +595,12 @@ def redeem_batch(body: BatchRedeem, db=Depends(session), a=Depends(admin)):
 
 @app.post("/rewards/{rid}/redeem")
 def redeem(rid: int, db=Depends(session), a=Depends(admin)):
+    from .exchanges import lock_member
+    owner = db.scalar(select(Reward.user_id).where(Reward.id == rid))
+    if owner is None:
+        raise HTTPException(404, '奖励不存在')
+    lock_member(db, owner)
+    sync_reward_coupons(db, [rid], 'used', a.id)
     changed = db.execute(
         update(Reward)
         .where(Reward.id == rid, Reward.status == "pending")
@@ -602,6 +622,7 @@ def cancel(rid: int, body: Reason, db=Depends(session), a=Depends(admin)):
         raise HTTPException(404, "奖励不存在")
     from .exchanges import lock_member
     lock_member(db, reward_owner)
+    sync_reward_coupons(db, [rid], 'cancelled', a.id, body.reason)
     changed = db.execute(
         update(Reward)
         .where(Reward.id == rid, Reward.status == "pending")
