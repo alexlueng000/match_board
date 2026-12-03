@@ -111,7 +111,7 @@ test('积分调整提交中防止双击，失败保留弹窗，重试成功后�
   sessionStorage.setItem('nuts_token','test-token');
   const user=userEvent.setup();render(<Page/>);
   await user.click(await screen.findByRole('button',{name:'玩家管理'}));
-  await user.click((await screen.findAllByRole('button',{name:'查看详情'}))[0]);
+  await user.click((await screen.findAllByRole('button',{name:'积分管理'}))[0]);
   const modal=await screen.findByRole('dialog',{name:'玩家详情与积分调整'});
   await user.type(within(modal).getByLabelText('积分变动'),'5');
   await user.type(within(modal).getByLabelText('原因'),'补录积分');

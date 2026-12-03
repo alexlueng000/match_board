@@ -641,6 +641,45 @@ footer {
 .player-modal-actions .secondary { background: white; color: var(--ink); border: 1px solid var(--border); }
 .member-profile { display: inline-flex; align-items: center; gap: 10px; }
 .member-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+/* Player management: keep financial and points workflows visually separated. */
+.member-detail-modal { max-width: 1080px; padding: 0 28px 28px; background: #f7f8f5; border-radius: 18px; box-shadow: 0 24px 80px #10201940; scrollbar-width: thin; }
+.member-detail-modal > .card-heading { position: sticky; top: 0; z-index: 2; background: #f7f8f5; padding: 22px 0; gap: 16px; }
+.member-detail-modal > .card-heading h2 { font-size: 19px; min-width: 0; overflow-wrap: anywhere; }
+.member-detail-modal > .card-heading .link { flex-shrink: 0; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 9px 15px; color: #59655c; }
+.member-detail-modal > p { margin: 20px 0; color: #647168; }
+.member-detail-modal .card { padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px #24372a04; }
+.member-detail-modal .card .card-heading { padding: 0 0 18px; margin-bottom: 18px; }
+.member-detail-modal .card > h3:first-child { margin-top: 0; font-size: 16px; }
+.member-detail-modal .secondary { background: #f2f4ef; color: #536157; border: 1px solid #e2e7df; }
+.member-detail-modal button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.member-detail-modal .commerce-tabs { justify-content: flex-start; gap: 6px; padding: 5px; background: #f1f3ee; border-radius: 10px; width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.member-detail-modal .commerce-tabs button { background: transparent; color: #647168; border: 0; padding: 10px 18px; }
+.member-detail-modal .commerce-tabs button.selected { background: #283d31; color: white; box-shadow: 0 2px 5px #24372a20; }
+.member-detail-modal .card > label { max-width: 240px; font-size: 12px; }
+.member-detail-modal .muted { font-size: 12px; line-height: 1.8; }
+.member-detail-modal .table-wrap { border: 1px solid #e5e9e1; border-radius: 9px; background: white; }
+.member-detail-modal th { background: #edf1ea; color: #556459; padding: 14px 16px; position: static; }
+.member-detail-modal td { padding: 16px; }
+.member-detail-modal tbody tr:hover { background: #f8faf6; }
+.member-detail-modal .table-wrap + .muted { text-align: center; padding: 24px 12px; background: #fafbf8; margin: 0; }
+.member-detail-modal .form-grid { gap: 18px; align-items: end; padding: 20px 0; }
+.member-detail-modal .form-grid > button { min-height: 42px; justify-self: start; }
+.member-detail-modal label { font-size: 13px; gap: 8px; }
+.wallet-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 20px 0 8px; }
+.wallet-summary > div { padding: 20px; background: #f3f5f0; border: 1px solid #e7ebe2; border-radius: 10px; }
+.wallet-summary span { color: #647168; font-size: 12px; }
+.wallet-summary strong { display: block; margin-top: 12px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wallet-summary > div:last-child { background: #283d31; color: #f1d7a5; border-color: #283d31; }
+.wallet-summary > div:last-child span { color: #c5d1c7; }
+@media (max-width: 700px) {
+  .member-detail-modal { padding: 0 14px 18px; border-radius: 12px; }
+  .member-detail-modal .card { padding: 16px; }
+  .member-detail-modal > .card-heading h2 { font-size: 16px; }
+  .wallet-summary { grid-template-columns: 1fr; gap: 8px; }
+  .wallet-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; }
+  .wallet-summary strong { margin: 0; font-size: 22px; }
+  .member-detail-modal .commerce-tabs button { padding: 9px 12px; }
+}
 .redemption-content { padding: 24px; }
 .redemption-content > input { display: block; width: 100%; max-width: 520px; margin: 10px 0 20px; }
 .redemption-players { display: grid; gap: 10px; }

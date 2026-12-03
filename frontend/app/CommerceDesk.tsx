@@ -25,7 +25,7 @@ export default function CommerceDesk({api,players,userId}:{api:(path:string,body
  const isOrder=tab==='recharge'||tab==='ticket';
  return <section className="card" aria-label="交易管理">
   <div className="card-heading"><h2>{userId?'该会员交易记录':'交易管理'}</h2><button className="secondary" disabled={busy} onClick={load}>刷新</button></div>
-  <div className="toolbar">{kinds.map(([id,name])=><button key={id} className={tab===id?'':'secondary'} disabled={busy} onClick={()=>{setTab(id);setStatus('')}}>{name}</button>)}</div>
+  <div className="toolbar commerce-tabs">{kinds.map(([id,name])=><button key={id} aria-pressed={tab===id} className={tab===id?'selected':'secondary'} disabled={busy} onClick={()=>{setTab(id);setStatus('')}}>{name}</button>)}</div>
   <label>状态筛选<select aria-label="交易状态筛选" value={status} onChange={e=>setStatus(e.target.value)} disabled={busy}><option value="">全部</option>{(isOrder?['pending','paid','cancelled','expired','refunding','refunded']:tab==='tickets'?['unused','redeemed','expired','cancelled']:['unused','locked','used','expired','cancelled']).map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>
   <p className="muted">金额单位为元；现金和赠送余额独立记账。退款规则待确认，执行入口暂未开放。</p>
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}

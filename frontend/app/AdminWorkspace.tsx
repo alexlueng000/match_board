@@ -69,6 +69,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
   const adjustmentSubmitting = useRef(false);
   const [creatingPlayer, setCreatingPlayer] = useState(false);
   const [adjustmentError, setAdjustmentError] = useState("");
+  const [detailMode, setDetailMode] = useState<'profile' | 'points' | 'wallet'>('profile');
   useEffect(() => {
     setToken(sessionStorage.getItem("nuts_token") || "");
     if (!sessionId) {
@@ -524,6 +525,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                               className="link"
                               onClick={async () => {
                                 try {
+                                  setDetailMode('profile');
                                   setDetail(await api("/users/" + p.id));
                                 } catch (e) {
                                   setError((e as Error).message);
@@ -532,6 +534,10 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                             >
                               查看详情
                             </button>
+                            {(['points', 'wallet'] as const).map(mode => <button key={mode} className="link" onClick={async () => {
+                              try { setDetailMode(mode); setAdjustmentError(""); setDetail(await api("/users/" + p.id)); }
+                              catch (e) { setError((e as Error).message); }
+                            }}>{mode === 'points' ? '积分管理' : '余额管理'}</button>)}
                           </td>
                         </tr>
                       ))}
@@ -734,7 +740,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                             }
                           </td>
                           <td><button className="link" onClick={async () => {
-                            try { setAdjustmentError(""); setDetail(await api("/users/" + p.id)); }
+                            try { setDetailMode('points'); setAdjustmentError(""); setDetail(await api("/users/" + p.id)); }
                             catch (e) { setError((e as Error).message); }
                           }}>调整积分</button></td>
                         </tr>
@@ -899,9 +905,9 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
           {rewardDetail && <div className="modal-backdrop reward-modal"><section className="modal" role="dialog" aria-modal="true" aria-label="奖励详情"><div className="card-heading"><h2>奖励详情 · #{rewardDetail.id}</h2><button className="link" onClick={()=>setRewardDetail(null)}>关闭</button></div><div className="summary-row"><span>玩家</span><strong>{rewardDetail.nickname||detail?.user.nickname} · {rewardDetail.member_code||detail?.user.member_code}</strong></div><div className="summary-row"><span>奖励</span><strong>{rewardDetail.reward_name}</strong></div><div className="summary-row"><span>状态</span><strong>{statuses[rewardDetail.status]}</strong></div><div className="summary-row"><span>来源赛事</span><strong>{rewardDetail.operated_by===null?'积分兑换':rewardDetail.competition_id?`#${rewardDetail.competition_id}`:'手动补发'}</strong></div><div className="summary-row"><span>获得时间</span><strong>{fmt(rewardDetail.issued_at)}</strong></div><div className="summary-row"><span>核销时间 / 管理员</span><strong>{fmt(rewardDetail.redeemed_at)} / {rewardDetail.redeemed_by?`#${rewardDetail.redeemed_by}`:'—'}</strong></div><div className="summary-row"><span>发放原因</span><strong>{rewardDetail.remark||'赛事自动发放'}</strong></div>{rewardDetail.status==='cancelled'&&<div className="note">撤销原因：{rewardDetail.cancellation_reason} · 管理员 #{rewardDetail.cancelled_by} · {fmt(rewardDetail.cancelled_at)}</div>}</section></div>}
           {detail && (
             <div className="modal-backdrop">
-              <section className="modal" role="dialog" aria-modal="true" aria-label="玩家详情与积分调整">
+              <section className="modal member-detail-modal" role="dialog" aria-modal="true" aria-label="玩家详情与积分调整">
                 <div className="card-heading">
-                  <h2 className="member-profile">{detail.user.avatar_url && <img className="member-avatar" src={apiBase + detail.user.avatar_url} alt="" />}{detail.user.nickname} · 玩家详情</h2>
+                  <h2 className="member-profile">{detail.user.avatar_url && <img className="member-avatar" src={apiBase + detail.user.avatar_url} alt="" />}{detail.user.nickname} · {detailMode === 'points' ? '积分管理' : detailMode === 'wallet' ? '余额管理' : '玩家详情'}</h2>
                   <button className="link" onClick={() => setDetail(null)}>
                     关闭
                   </button>
@@ -910,8 +916,9 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                   {detail.user.member_code} · 本月 {detail.user.monthly_score}{" "}
                   分 · 累计 {detail.user.total_score} 分
                 </p>
-                <CommerceDesk key={"commerce-"+detail.user.id} userId={detail.user.id} api={api} players={players as {id:number;nickname:string;member_code:string}[]}/>
-                <MemberWallet key={"wallet-"+detail.user.id} userId={detail.user.id} api={api}/>
+                {detailMode === 'wallet' && <><MemberWallet key={"wallet-"+detail.user.id} userId={detail.user.id} api={api}/>
+                <CommerceDesk key={"commerce-"+detail.user.id} userId={detail.user.id} api={api} players={players as {id:number;nickname:string;member_code:string}[]}/></>}
+                {detailMode === 'profile' && <>
                 <MemberAdminAccess key={detail.user.id} member={detail.user} disabled={busy} api={api} onSaved={async () => setDetail(await api("/users/" + detail.user.id))}/>
                 <ManualRewardForm key={detail.user.id} types={types} disabled={busy} onIssue={async (body) => {
                   setBusy(true);
@@ -922,7 +929,8 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                     await load();
                   } finally { setBusy(false); }
                 }}/>
-                <h3>积分调整</h3>
+                </>}
+                {detailMode === 'points' && <><h3>积分调整</h3>
                 <p className="muted">正数加分，负数扣分；调整会同时计入归属月份和累计总积分，并保留操作流水。</p>
                 <form
                   className="form-grid"
@@ -1008,9 +1016,10 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                     </tbody>
                   </table>
                 </div>
-                <h3>奖励记录</h3>
+                </>}
+                {detailMode === 'profile' && <><h3>奖励记录</h3>
                 {!!detail.exchanges?.length && <><h3>积分兑换记录</h3><div className="table-wrap"><table><thead><tr><th>门票</th><th>消耗积分</th><th>时间</th><th>退款</th></tr></thead><tbody>{detail.exchanges.map((order: Row) => <tr key={order.id}><td>{order.reward_name}</td><td>{order.points}</td><td>{fmt(order.created_at)}</td><td>{order.refunded_at ? "已退回可用积分" : "—"}</td></tr>)}</tbody></table></div></>}
-                {rewardTable(detail.rewards)}
+                {rewardTable(detail.rewards)}</>}
               </section>
             </div>
           )}

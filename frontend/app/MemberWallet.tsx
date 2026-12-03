@@ -58,7 +58,7 @@ export default function MemberWallet({userId,api}:{userId:number;api:(path:strin
   }
   return <section className="card" aria-label="会员钱包">
     <h3>会员钱包</h3>
-    {wallet&&<p>现金 ¥{money(wallet.cash_balance)} · 赠送 ¥{money(wallet.bonus_balance)} · 合计 ¥{money(wallet.total_balance)}</p>}
+    {wallet&&<div className="wallet-summary"><div><span>现金余额</span><strong>¥{money(wallet.cash_balance)}</strong></div><div><span>赠送余额</span><strong>¥{money(wallet.bonus_balance)}</strong></div><div><span>账户合计</span><strong>¥{money(wallet.total_balance)}</strong></div></div>}
     <form className="form-grid" onSubmit={preview}>
       <label>余额类型<select aria-label="余额类型" value={kind} disabled={confirm||busy} onChange={e=>setKind(e.target.value)}><option value="cash">现金余额</option><option value="bonus">赠送余额</option></select></label>
       <label>调整金额（元，负数扣减）<input aria-label="调整金额" required value={amount} disabled={confirm||busy} onChange={e=>setAmount(e.target.value)} inputMode="decimal"/></label>
