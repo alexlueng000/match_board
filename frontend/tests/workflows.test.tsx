@@ -159,6 +159,26 @@ test('接口登录失败时显示错误并保留登录界面',async()=>{
   expect(sessionStorage.getItem('nuts_token')).toBeNull();
 });
 
+test('玩家分页、跨页搜索和每页人数切换',async()=>{
+  sessionStorage.setItem('nuts_token','test-token');
+  players=Array.from({length:21},(_,i)=>({...players[0],id:i+1,nickname:'会员'+(i+1),member_code:'P'+(i+1)}));
+  const user=userEvent.setup();render(<Page/>);
+  await user.click(await screen.findByRole('button',{name:'玩家管理'}));
+  await screen.findByText('1–10 / 共 21 人');
+  expect(screen.queryByText('会员11')).toBeNull();
+  await user.click(screen.getByRole('button',{name:'下一页'}));
+  expect(screen.getByText('会员11')).toBeTruthy();
+  await user.click(screen.getByRole('button',{name:'第 3 页'}));
+  expect((screen.getByText('下一页') as HTMLButtonElement).disabled).toBe(true);
+  const input=screen.getByPlaceholderText('搜索昵称');
+  await user.type(input,'会员18');
+  expect(screen.getByText('会员18')).toBeTruthy();
+  await user.clear(input);
+  expect(screen.getByText('会员1')).toBeTruthy();
+  await user.selectOptions(screen.getByLabelText('每页人数'),'20');
+  expect(screen.getByText('1–20 / 共 21 人')).toBeTruthy();
+});
+
 test('新增玩家使用页面弹窗，取消不提交并校验昵称',async()=>{
   sessionStorage.setItem('nuts_token','test-token');
   const promptSpy=vi.spyOn(window,'prompt');

@@ -351,6 +351,19 @@ h3 {
 .player-toolbar .search { flex: 1 1 150px; max-width: 300px; }
 .player-toolbar input { min-width: 0; }
 .player-toolbar > button { margin-left: auto; }
+.player-pages, .player-page-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.player-pages { padding: 14px 20px; gap: 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.player-pages > span { margin-right: auto; color: #606862; font-variant-numeric: tabular-nums; }
+.player-pages select, .player-pages button { min-width: 32px; height: 34px; padding: 0 9px; }
+.player-pages button { background: white; color: var(--ink); border: 1px solid var(--border); }
+.player-pages button:hover:enabled { border-color: var(--gold); }
+.player-pages button[aria-current] { background: #26352d; border-color: #26352d; color: white; }
+.player-pages button:disabled { cursor: not-allowed; }
+@media (max-width: 520px) {
+  .player-pages { padding: 12px; }
+  .player-page-buttons { width: 100%; justify-content: space-between; gap: 3px; }
+  .player-pages button { padding: 0 5px; min-width: 28px; }
+}
 .search input {
   border: 0;
   flex: 1;

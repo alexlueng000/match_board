@@ -64,6 +64,8 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [playerFilters, setPlayerFilters] = useState(emptyPlayerFilters),
+    [playerPage, setPlayerPage] = useState(1),
+    [playerPageSize, setPlayerPageSize] = useState(10),
     [scope, setScope] = useState("monthly"),
     [status, setStatus] = useState(""),
     [detail, setDetail] = useState<Row | null>(null),
@@ -193,6 +195,11 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
       String(player[field] ?? "").toLowerCase().includes(playerFilters[field].trim().toLowerCase())
     )
   ) : [];
+  const pageCount = Math.max(1, Math.ceil(filteredPlayers.length / playerPageSize));
+  const currentPage = Math.min(playerPage, pageCount);
+  const offset = (currentPage - 1) * playerPageSize;
+  const pagePlayers = filteredPlayers.slice(offset, offset + playerPageSize);
+  const firstPage = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
   const selectPlayer = (name: string, label: string, required = true) => (
     <PlayerSelect name={name} label={label} required={required} players={players as {id:number; nickname:string; member_code:string}[]} />
   );
@@ -328,6 +335,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                 if (sessionId) { window.location.assign("/?tab=" + id); return; }
                 setTab(id);
                 setPlayerFilters(emptyPlayerFilters);
+                setPlayerPage(1);
                 setStatus("");
                 setDetail(null);
                 setNotice("");
@@ -497,7 +505,10 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                     <Search size={17} aria-hidden="true" />
                     <input type="search" aria-label={label} placeholder={`搜索${label}`}
                       value={playerFilters[field]}
-                      onChange={event => setPlayerFilters({...playerFilters, [field]: event.target.value})} />
+                      onChange={event => {
+                        setPlayerFilters({...playerFilters, [field]: event.target.value});
+                        setPlayerPage(1);
+                      }} />
                   </div>
                 ))}
                 <button
@@ -523,7 +534,7 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredPlayers.map((p) => (
+                      {pagePlayers.map((p) => (
                         <tr key={p.id}>
                           <td><span className="member-profile">{p.avatar_url && <img className="member-avatar" src={apiBase + p.avatar_url} alt="" />}{p.nickname}</span>{p.staff_note && <small>{p.staff_note}</small>}</td>
                           <td>{p.member_code}</td>
@@ -555,6 +566,25 @@ export default function AdminWorkspace({ sessionId }: { sessionId?: number }) {
                   </table>
                   {!filteredPlayers.length && <div className="empty">未找到玩家</div>}
                 </div>
+                {filteredPlayers.length > 0 && (
+                  <div className="player-pages" role="navigation" aria-label="玩家分页">
+                    <span aria-live="polite">{offset + 1}–{offset + pagePlayers.length} / 共 {filteredPlayers.length} 人</span>
+                    <select aria-label="每页人数" value={playerPageSize} onChange={event => {
+                      setPlayerPageSize(Number(event.target.value));
+                      setPlayerPage(1);
+                    }}>
+                      {[10, 20, 50].map(size => <option key={size} value={size}>每页 {size} 人</option>)}
+                    </select>
+                    <div className="player-page-buttons">
+                      <button disabled={currentPage === 1} onClick={() => setPlayerPage(currentPage - 1)}>上一页</button>
+                      {Array.from({length: Math.min(5, pageCount)}, (_, i) => firstPage + i).map(page => (
+                        <button key={page} aria-label={`第 ${page} 页`} aria-current={page === currentPage ? "page" : undefined}
+                          onClick={() => setPlayerPage(page)}>{page}</button>
+                      ))}
+                      <button disabled={currentPage === pageCount} onClick={() => setPlayerPage(currentPage + 1)}>下一页</button>
+                    </div>
+                  </div>
+                )}
               </section>
             </>
           )}
