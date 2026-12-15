@@ -1,8 +1,4 @@
-const ONLINE_API_BASE = 'https://nuts.sidecraftlab.com/api';
-// Develop builds in WeChat DevTools use the local API; trial/release stay online.
-export const API_BASE = wx.getAccountInfoSync().miniProgram.envVersion === 'develop'
- ? 'http://127.0.0.1:8000'
- : ONLINE_API_BASE;
+export const API_BASE = 'https://nuts.sidecraftlab.com/api';
 export const BRAND_BACKGROUND = API_BASE + '/assets/mini/brand.png';
 export const REWARDS_BACKGROUND = API_BASE + '/assets/mini/rewards.png';
 export interface Member {is_admin?:boolean;nickname:string;avatar_url:string|null;profile_complete:boolean;member_code:string;monthly_score:number;total_score:number;monthly_rank:number;total_rank:number;current_month:string}

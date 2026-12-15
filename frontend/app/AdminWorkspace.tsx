@@ -23,7 +23,7 @@ import {
   Menu,
 } from "lucide-react";
 type Row = Record<string, any>;
-const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://nuts.sidecraftlab.com/api";
 const nav = [
   ["dashboard", "运营概览", LayoutDashboard],
   ["users", "玩家管理", Users],

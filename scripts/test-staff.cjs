@@ -15,7 +15,7 @@ function setup(){
 test('staff login uses separate session and clears password',async()=>{
  const t=setup();t.page.data.username=' clerk ';t.page.data.password='secret';
  t.setHandler(o=>o.success({statusCode:200,data:{access_token:'staff-session'}}));await t.page.login();
- assert.equal(t.calls[0].url,'http://127.0.0.1:8000/auth/login');assert.equal(t.calls[0].data.username,'clerk');
+ assert.equal(t.calls[0].url,'https://nuts.sidecraftlab.com/api/auth/login');assert.equal(t.calls[0].data.username,'clerk');
  assert.equal(t.storage.get('staff_token'),'staff-session');assert.equal(t.storage.get('player_token'),'member-session');assert.equal(t.page.data.password,'');
  t.page.logout();assert.equal(t.storage.has('staff_token'),false);assert.equal(t.storage.get('player_token'),'member-session');
 });
@@ -29,7 +29,7 @@ test('scan previews ticket; explicit confirmation submits once',async()=>{
  t.setHandler(o=>o.success({statusCode:200,data:[{id:7,reward_name:'门票',nickname:'玩家',member_code:'A001',status:'pending',issued_at:'2026-10-26T12:00:00'}]}));
  await t.page.lookup('NUTS:TICKET:012345ABCD');assert.equal(t.page.data.reward.id,7);assert.equal(t.calls.length,1);assert.equal(t.calls[0].method,'GET');
  let pending;t.setHandler(o=>{pending=o});const first=t.page.redeem();await t.page.redeem();assert.equal(t.calls.length,2);
- assert.equal(pending.url,'http://127.0.0.1:8000/rewards/7/redeem');assert.equal(pending.header.Authorization,'Bearer staff-session');
+ assert.equal(pending.url,'https://nuts.sidecraftlab.com/api/rewards/7/redeem');assert.equal(pending.header.Authorization,'Bearer staff-session');
  pending.success({statusCode:200,data:{ok:true}});await first;assert.equal(t.page.data.reward,null);assert.match(t.page.data.notice,/核销成功/);
 });
 test('used tickets cannot submit; expired staff session preserves member session',async()=>{
@@ -54,7 +54,7 @@ test('member ticket renders QR matrix and removes it after redemption',async()=>
 test('authorized WeChat member enters scanner without a backend password',async()=>{
  const t=setup();t.setHandler(o=>o.success({statusCode:200,data:{username:'wx_admin'}}));
  await t.page.checkAccess();assert.equal(t.page.data.authenticated,true);assert.equal(t.page.data.busy,false);
- assert.equal(t.calls[0].url,'http://127.0.0.1:8000/mini/staff/me');assert.equal(t.calls[0].header.Authorization,'Bearer member-session');
+ assert.equal(t.calls[0].url,'https://nuts.sidecraftlab.com/api/mini/staff/me');assert.equal(t.calls[0].header.Authorization,'Bearer member-session');
 });
 test('revoked member cannot enter scanner and keeps member login',async()=>{
  const t=setup();t.setHandler(o=>o.success({statusCode:401,data:{detail:'无管理员权限'}}));

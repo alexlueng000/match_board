@@ -65,7 +65,7 @@ MySQL 使用持久化卷。不要执行 `docker compose down -v`，它会删除�
 
 微信开发者工具导入项目根目录，使用 project.config.json 中的 AppID。页面包括首页、当日比赛、月榜/总榜、奖励中心、我的、登录和奖励详情；后台积分与奖励直接同步，只有管理员可以核销奖励。
 
-服务端 .env 配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET，再重启 API（Docker 方式重建 API 容器）；AppSecret 只放服务端。未配置时登录返回明确提示，不使用模拟微信身份。miniprogram/services/api.ts 根据微信环境选择接口：开发版使用 http://127.0.0.1:8000，供电脑微信开发者工具测试；体验版和正式版使用 https://nuts.sidecraftlab.com/api。电脑本地测试需在开发者工具中勾选不校验合法域名及 HTTPS 证书。手机真机连接本地服务时需改为电脑局域网 IP 并开放相应端口，手机上的 localhost 无法访问电脑。发布环境须在微信平台配置 request、uploadFile、downloadFile 合法域名及隐私声明。
+服务端 .env 配置 WECHAT_APP_ID 和 WECHAT_APP_SECRET，再重启 API（Docker 方式重建 API 容器）；AppSecret 只放服务端。未配置时登录返回明确提示，不使用模拟微信身份。小程序开发版、体验版和正式版均使用 https://nuts.sidecraftlab.com/api，开发调试也会操作正式数据。发布环境须在微信平台配置 request、uploadFile、downloadFile 合法域名及隐私声明。
 
 首次打开小程序进入会员注册页。用户阅读并同意说明后，通过微信 `chooseAvatar` 主动选择头像，通过 `input type="nickname"` 选择微信昵称或填写自定义昵称，再提交注册。不是静默读取微信资料。服务端校验微信身份后一并保存昵称、头像和同意时间，同一 OpenID 不会重复建档；已有会员可直接微信登录，历史会员缺少资料时补全。昵称和头像可在“我的”页修改，后台玩家列表和详情展示头像。
 
@@ -80,7 +80,7 @@ MySQL 使用持久化卷。不要执行 `docker compose down -v`，它会删除�
 本地环境使用 Node.js 22 和 Python 3.10+；Docker 已固定使用 Node.js 22、Python 3.12、MySQL 8.4。
 
 后端：创建虚拟环境，`pip install -r backend/requirements-all.txt`；设置 DATABASE_URL、JWT_SECRET、ADMIN_PASSWORD 后，从 backend 先运行 `alembic upgrade head`，再运行 `uvicorn app.main:app --reload`。
-前端：`cd frontend && npm ci && npm run dev`，NEXT_PUBLIC_API_URL 默认 http://localhost:8000。
+前端：`cd frontend && npm ci && npm run dev`，NEXT_PUBLIC_API_URL 默认 https://nuts.sidecraftlab.com/api，本地联调请显式设置 NEXT_PUBLIC_API_URL=http://localhost:8000。
 测试：从 backend 执行 `.venv/bin/python -m pytest -q`。设置 TEST_DATABASE_URL 可在**专用测试 MySQL 数据库**执行同套测试（测试会删建表，禁止指向业务数据库）。
 构建：`cd frontend && npm run typecheck && npm run build`。
 

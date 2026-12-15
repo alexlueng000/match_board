@@ -71,7 +71,7 @@ export default function RedemptionDesk({ api, onSaved }: {
         <label htmlFor="redemption-player-search">昵称 / 会员 ID</label>
         <input id="redemption-player-search" placeholder="输入昵称或会员 ID，选择对应玩家" value={query} disabled={busy} onChange={e => { setQuery(e.target.value); setPlayer(null); setNotice(""); setError(""); }}/>
         {!player && query.trim() && <div className="redemption-players">{players.map(p => <button type="button" className="redemption-player" key={p.id} disabled={busy} onClick={() => { setPlayer(p); setNotice(""); }}>
-          {p.avatar_url && <img className="member-avatar" src={(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000") + p.avatar_url} alt=""/>}
+          {p.avatar_url && <img className="member-avatar" src={(process.env.NEXT_PUBLIC_API_URL || "https://nuts.sidecraftlab.com/api") + p.avatar_url} alt=""/>}
           <strong>{p.nickname}</strong><span>会员 ID · {p.member_code}</span>
         </button>)}{!players.length && <p className="muted">{searching ? "正在查找…" : "未找到玩家，请检查昵称或会员 ID"}</p>}</div>}
         {player && <>

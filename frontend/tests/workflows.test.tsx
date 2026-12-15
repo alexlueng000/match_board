@@ -5,8 +5,8 @@ import Page from '../app/page';
 
 let players:Record<string,any>[], rewards:Record<string,any>[], recorded:Record<string,any>|null;
 const fetchMock=vi.fn(async(input: string,options?:RequestInit)=>{
-  const url=new URL(input,'http://localhost:8000');
-  const path=url.pathname;
+  const url=new URL(input,'https://nuts.sidecraftlab.com');
+  const path=url.pathname.replace(/^\/api\//,'/');
   const body=options?.body?JSON.parse(String(options.body)):null;
   let result:any={};
   if(path==='/auth/login')result={access_token:'test-token',username:'admin'};
