@@ -240,7 +240,7 @@ Phase 1 本机验证结果：V2 新增 5 项测试及旧兑换迁移测试共 6 
 
 ### 部署、环境变量与商户人工配置
 
-先备份数据库及头像；安装既有依赖并执行 `alembic upgrade head`，最新为 `4e5f60718293`。重建管理后台、API、commerce-worker 并重新编译小程序。旧 Phase 1 的版本号属于当时记录，以本节为准。
+先备份数据库及头像；安装既有依赖并执行 `alembic upgrade head`，最新为 `5f60718293a4`。重建管理后台、API、commerce-worker 并重新编译小程序。旧 Phase 1 的版本号属于当时记录，以本节为准。
 
 ```sh
 cd backend

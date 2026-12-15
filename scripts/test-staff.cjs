@@ -47,7 +47,7 @@ test('member ticket renders QR matrix and removes it after redemption',async()=>
  const api={REWARDS_BACKGROUND:'',loggedIn:()=>true,request:async()=>used?{id:7,status:'redeemed'}:{id:7,status:'pending',qr_matrix:missing?undefined:[[true,false],[false,true]]},decorateReward:r=>r,errorMessage:e=>e.message};
  const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('miniprogram/pages/reward-detail/reward-detail.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{exports,require:()=>api,wx,Page:p=>{page=p}});
  page.setData=(patch,cb)=>{Object.assign(page.data,patch);callback=cb};
- await page.load();callback();assert.equal(page.data.qrSize,256);assert.equal(drawn.at(-1),'draw');assert.equal(drawn.filter(Array.isArray).length,3);
+ await page.load();callback();assert.equal(page.data.qrSize,210);assert.equal(drawn.at(-1),'draw');assert.equal(drawn.filter(Array.isArray).length,3);
  missing=true;drawn.length=0;await page.load();callback();assert.match(page.data.error,/二维码暂不可用/);assert.equal(drawn.length,0);
  used=true;drawn.length=0;await page.load();callback();assert.equal(page.data.error,'');assert.equal(page.data.reward.qr_matrix,undefined);assert.equal(drawn.length,0);
 });

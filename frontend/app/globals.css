@@ -347,6 +347,10 @@ h3 {
   border-radius: 7px;
   color: #a3a99e;
 }
+.player-toolbar { flex-wrap: wrap; justify-content: flex-start; }
+.player-toolbar .search { flex: 1 1 150px; max-width: 300px; }
+.player-toolbar input { min-width: 0; }
+.player-toolbar > button { margin-left: auto; }
 .search input {
   border: 0;
   flex: 1;

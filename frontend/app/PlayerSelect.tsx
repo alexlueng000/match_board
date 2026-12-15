@@ -2,7 +2,7 @@
 
 import {useEffect, useId, useRef, useState} from "react";
 
-type Player = {id: number; nickname: string; member_code: string};
+type Player = {id: number; nickname: string; member_code: string; staff_note?: string | null};
 
 export default function PlayerSelect({name, label, players, required = true}: {
   name: string; label: string; players: Player[]; required?: boolean;
@@ -17,7 +17,7 @@ export default function PlayerSelect({name, label, players, required = true}: {
   const normalize = (text: string) => text.normalize("NFKC").trim().toLocaleLowerCase();
   const keyword = selected ? "" : normalize(query);
   const matches = players.filter(player =>
-    normalize(`${player.nickname} ${player.member_code}`).includes(keyword));
+    normalize(`${player.nickname} ${player.member_code} ${player.staff_note ?? ""}`).includes(keyword));
   const listId = id + "-players";
   function choose(player: Player) {
     setValue(String(player.id));
@@ -42,7 +42,7 @@ export default function PlayerSelect({name, label, players, required = true}: {
     <label htmlFor={id}>{label}{required && <b className="required"> *</b>}</label>
     <input type="hidden" name={name} value={selected ? value : ""} />
     <div className="player-search">
-      <input ref={input} id={id} role="combobox" placeholder="输入昵称 / 会员 ID，点击结果选择"
+      <input ref={input} id={id} role="combobox" placeholder="输入昵称 / 会员 ID / 备注，点击结果选择"
         required={required} autoComplete="off" value={query}
         aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
         aria-activedescendant={open && matches[active] ? `${listId}-${matches[active].id}` : undefined}
@@ -64,7 +64,7 @@ export default function PlayerSelect({name, label, players, required = true}: {
         {matches.map((player, index) => <button type="button" role="option" tabIndex={-1}
           id={`${listId}-${player.id}`} key={player.id} aria-selected={String(player.id) === value}
           className={index === active ? "active" : ""} onClick={() => choose(player)}>
-          <span>{player.nickname}</span><small>{player.member_code}</small>
+          <span>{player.nickname}</span><small>{player.member_code}{player.staff_note && " · " + player.staff_note}</small>
         </button>)}
         {!matches.length && <div className="player-no-results" role="status">未找到匹配玩家，请更换昵称或会员 ID</div>}
       </div>}
