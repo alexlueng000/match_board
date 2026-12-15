@@ -76,7 +76,7 @@ Page({
   }
   const parameters=await request<WechatMiniprogram.RequestPaymentOption>('/orders/'+order.order_no+'/wechat-prepay','POST',{});
   try{await new Promise<void>((resolve,reject)=>wx.requestPayment({...parameters,success:()=>resolve(),fail:reject}))}
-  catch(e){const err=e as {errMsg?:string};if(err.errMsg?.includes('cancel')){await request('/orders/'+order.order_no+'/cancel','POST',{});this.setData({notice:'支付已取消'});return}throw new Error('支付结果待确认，请查询原订单，请勿重复下单')}
+  catch(e){const err=e as {errMsg?:string;errCode?:number;message?:string};console.error('[wechat-payment] requestPayment failed',{errMsg:err.errMsg||err.message||'未知错误',errCode:err.errCode});if(err.errMsg?.includes('cancel')){await request('/orders/'+order.order_no+'/cancel','POST',{});this.setData({notice:'支付已取消'});return}throw new Error('支付结果待确认，请查询原订单，请勿重复下单')}
   // Client success never confirms payment or credits the wallet.
   const fresh=await request<Order>('/orders/'+order.order_no);
   this.setData({notice:fresh.status==='paid'?'服务端已确认支付成功':'支付通知确认中，请刷新订单查看',tab:'orders'});

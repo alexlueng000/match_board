@@ -25,7 +25,7 @@
  <view class="card"><button class="full button-ghost" bindtap="goStaff">门店管理 · 记分 / 核销</button></view>
  <view class="card"><view class="card-heading">参赛与奖励说明</view>
   <view class="note">管理员确认比赛名次后，积分和对应门票直接发放到获奖玩家账号，可在“奖励”中查看。</view>
-  <view class="note">常规赛：冠军5分，奖励常规赛门票1张；亚军3分，奖励常规赛五折门票1张；季军1分，奖励常规赛六折门票1张。</view>
+  <view class="note">常规赛：冠军5分，奖励常规赛门票1张；亚军3分，奖励常规赛门票1张；季军1分，奖励常规赛五折门票1张。</view>
   <view class="note">GTO赛事：冠军10分，奖励GTO赛事门票1张；亚军6分，奖励GTO赛事门票1张；季军2分，奖励GTO赛事五折门票1张。</view>
   <view class="note">27收池由店员单独录入，不加分：常规赛奖励常规赛五折门票1张，GTO赛事奖励GTO赛事五折门票1张。</view>
   <view class="note">鱿鱼奖励由店员单独录入，每个鱿鱼加1分，按奖励日期计入月榜和总榜。</view>

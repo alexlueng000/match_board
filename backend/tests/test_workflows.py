@@ -181,7 +181,7 @@ def test_point_exchange_is_retired_without_changing_points_stock_or_rewards(clie
 
 
 @pytest.mark.parametrize("event_type,choice,points,reward_types", [
-    ("regular", None, [5, 3, 1, 0], [["REGULAR_TICKET"], ["REGULAR_50_OFF"], ["REGULAR_60_OFF"], ["REGULAR_50_OFF"]]),
+    ("regular", None, [5, 3, 1, 0], [["REGULAR_TICKET"], ["REGULAR_TICKET"], ["REGULAR_50_OFF"], ["REGULAR_50_OFF"]]),
     ("gto", "tickets", [10, 6, 2, 0], [["GTO_TICKET"], ["GTO_TICKET"], ["GTO_50_OFF"], ["GTO_50_OFF"]]),
 ])
 def test_results_directly_award_rank_tickets_without_spending_points(client, event_type, choice, points, reward_types):
@@ -1265,6 +1265,13 @@ def test_mini_month_rolls_over_at_beijing_midnight(client, monkeypatch, before, 
         assert me["current_month"] == month and me["monthly_score"] == score
         total = client.get("/mini/rankings?scope=total").json()
         assert next(r for r in total["rows"] if r["member_code"] == member["member_code"])["score"] == 8
+    history = client.get(f"/mini/rankings?month={old_month}").json()
+    assert history["current_month"] == new_month
+    assert history["selected_month"] == old_month
+    assert client.get("/mini/rankings?month=2000-01").json()["rows"] == []
+    assert client.get("/mini/rankings?month=2025-13").status_code == 422
+    assert next(r for r in history["rows"] if r["member_code"] == member["member_code"])["score"] == 5
+    assert client.get("/mini/rankings?month=2099-12").status_code == 422
     assert client.get("/settings").json()["current_month"] == old_month
     assert client.get(f"/rankings?scope=monthly&month={old_month}").json()[0]["monthly_score"] == 5
 
@@ -1326,3 +1333,32 @@ def test_special_award_validates_input_and_permissions(client):
     assert client.post("/special-awards", json={**body, "user_id": 999999}).status_code == 404
     assert client.post("/special-awards", json=body, headers={"Authorization": ""}).status_code in (401, 403)
     assert client.get("/rewards").json() == []
+
+
+def test_competitions_filter_by_match_date(client):
+    ids = players(client)
+    created = []
+    for index, day in enumerate(["2026-10-01", "2026-10-02", "2026-10-01"]):
+        response = client.post("/competitions", json={
+            "request_id": f"date-filter-{index}", "type": "regular", "date": day,
+            "champion": ids[0], "second": ids[1], "third": ids[2],
+        })
+        assert response.status_code == 200
+        created.append(response.json()["id"])
+    rows = client.get("/competitions?match_date=2026-10-01").json()
+    assert [row["id"] for row in rows] == [created[2], created[0]]
+    assert all(row["date"] == "2026-10-01" for row in rows)
+    assert len(client.get("/competitions").json()) == 3
+    assert client.get("/competitions?match_date=2026-09-30").json() == []
+    assert client.get("/competitions?match_date=invalid").status_code == 422
+
+
+def test_staff_note_search_and_privacy(client):
+    uid = players(client)[0]
+    path = f"/users/{uid}/note"
+    assert client.post(path, json={"note": "  阿杰  "}).status_code == 200
+    assert client.get(f"/users/{uid}").json()["user"]["staff_note"] == "阿杰"
+    assert [r["id"] for r in client.get("/users", params={"q": "阿杰"}).json()] == [uid]
+    assert all("staff_note" not in r for r in client.get("/rankings").json())
+    assert client.post(path, json={"note": ""}).status_code == 200
+    assert client.get("/users", params={"q": "阿杰"}).json() == []

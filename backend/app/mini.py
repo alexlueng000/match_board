@@ -1,3 +1,4 @@
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 import httpx
@@ -7,7 +8,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from .db import User, Reward, settings, now, business_today
+from .db import User, Reward, PointLog, settings, now, business_today
 from .avatars import read_avatar, store_avatar
 from .main import session, rankings
 
@@ -177,14 +178,22 @@ def profile(body: Profile, db=Depends(session), user=Depends(player)):
 
 
 @router.get("/rankings")
-def ranking(scope: str = "monthly", db=Depends(session)):
+def ranking(scope: str = "monthly", month: str | None = None, db=Depends(session)):
     if scope not in ["monthly", "total"]:
         raise HTTPException(422, "榜单类型无效")
     key = "monthly_rank" if scope == "monthly" else "total_rank"
-    month = business_today().strftime("%Y-%m")
-    rows = sorted(rankings(db, month), key=lambda r: r[key])
+    current = business_today().strftime("%Y-%m")
+    selected = month if scope == "monthly" and month is not None else current
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", selected) or selected > current:
+        raise HTTPException(422, "榜单月份无效")
+    rows = []
+    if selected == current or db.scalar(
+        select(PointLog.id).where(PointLog.month_key == selected).limit(1)
+    ) is not None:
+        rows = sorted(rankings(db, selected), key=lambda r: r[key])
     return {
-        "current_month": month,
+        "current_month": current,
+        "selected_month": selected,
         "rows": [
             {
                 "nickname": r["nickname"],

@@ -24,7 +24,7 @@ def test_exchange_migration_preserves_existing_members_points_and_stock(tmp_path
     legacy.tables["prizes"]._columns.remove(legacy.tables["prizes"].c.exchange_points)
     legacy.tables["prizes"]._columns.remove(legacy.tables["prizes"].c.deleted)
     members = legacy.tables["users"]
-    new_columns = {"admin_id", "admin_granted_by", "admin_changed_at"}
+    new_columns = {"admin_id", "admin_granted_by", "admin_changed_at", "staff_note"}
     for constraint in list(members.constraints):
         if any(column.name in new_columns for column in constraint.columns):
             members.constraints.remove(constraint)

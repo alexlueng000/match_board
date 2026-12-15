@@ -1,1 +1,2 @@
 .ranking-avatar{width:64rpx;height:64rpx;flex:0 0 64rpx;font-size:26rpx}
+.month-title{display:flex;align-items:center;justify-content:space-between;min-height:76rpx}.month-switch{font-size:24rpx;font-weight:500;color:#e4c381;padding:10rpx 16rpx;border:1rpx solid #826936;border-radius:30rpx;background:#211b12}

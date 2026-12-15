@@ -31,6 +31,7 @@ def test_v2_upgrade_preserves_v1_data_and_matches_models(tmp_path):
         c.execute(text("INSERT INTO point_logs (user_id,month_key,points_change,source_type,remark,operator_id,created_at) VALUES (1,'2026-10',12,'manual_adjust','旧积分',1,'2026-10-01')"))
         c.execute(text("INSERT INTO rewards (id,user_id,reward_type,reward_name,status,redeem_code,issued_at,stock_reserved,remark) VALUES (1,1,'REGULAR_HALF','旧五折奖励','pending','ABCDEF1234','2026-10-01',0,'历史奖励')"))
         c.execute(text("INSERT INTO prizes (code,name,enabled,stock,version,deleted) VALUES ('OLD','旧奖品',1,7,2,0)"))
+        c.execute(text("UPDATE users SET staff_note='保留玩家备注' WHERE id=1"))
     def snapshot():
         with engine.connect() as c:
             return {name: c.execute(select(table)).fetchall() for name, table in legacy.tables.items()}
@@ -39,7 +40,7 @@ def test_v2_upgrade_preserves_v1_data_and_matches_models(tmp_path):
     def migrate(command, revision):
         result = subprocess.run([sys.executable, '-m', 'alembic', command, revision], cwd=Path(__file__).parents[1], env=env, capture_output=True, text=True)
         assert result.returncode == 0, result.stderr
-    migrate('stamp', '2c3d4e5f6071')
+    migrate('stamp', '54f8c721ba09')
     migrate('upgrade', 'head')
     assert snapshot() == before
     assert V2_TABLES.issubset(inspect(engine).get_table_names())
@@ -51,7 +52,8 @@ def test_v2_upgrade_preserves_v1_data_and_matches_models(tmp_path):
             assert c.execute(text(f'SELECT COUNT(*) FROM {table}')).scalar() == 0
     migrate('upgrade', 'head')
     assert snapshot() == before
-    migrate('downgrade', '2c3d4e5f6071')
+    # Roll back only the commerce branch, keeping the production staff notes.
+    migrate('downgrade', '4e5f60718293@2c3d4e5f6071')
     assert not (V2_TABLES & set(inspect(engine).get_table_names()))
     assert snapshot() == before
     migrate('upgrade', 'head')
